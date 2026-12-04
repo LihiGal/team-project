@@ -67,6 +67,19 @@ class SqliteGameDataAccessObjectTest {
     }
 
     @Test
+    void savesAndLoadsInventoryAndTodaysPickups() throws Exception {
+        var game = GameState.startNew();
+        game.apply(new Outcome.Builder().gainItem("coffee").build());
+        game.markPickedUpToday("coffee");
+
+        saves.save("alice", game);
+        GameState loaded = saves.loadLatest("alice").orElseThrow();
+
+        assertEquals(List.of("coffee"), loaded.getInventory().getItemIds());
+        assertTrue(loaded.wasPickedUpToday("coffee"));
+    }
+
+    @Test
     void selectsLatestSaveForEachAccountAndRejectsCrossAccountOverwrite() throws Exception {
         GameState first = GameState.startNew();
         GameState second = GameState.startNew();

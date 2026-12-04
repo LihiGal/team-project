@@ -14,6 +14,8 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
+import interface_adapter.item.CollectItemController;
+import interface_adapter.talk_to_npc.TalkToNpcController;
 
 /**
  * The screen for the building the player just walked to: its name,
@@ -28,6 +30,8 @@ public class LocationView extends JPanel implements PropertyChangeListener {
     private final JLabel arrivalLabel = new JLabel(" ");
     private final JPanel actionPanel = new JPanel(new FlowLayout());
     private final JButton backButton = new JButton("Back to map");
+    private JButton pickupButton;
+    private JButton talkButton;
 
     public LocationView(LocationViewModel locationViewModel, HudViewModel hudViewModel) {
         this.locationViewModel = locationViewModel;
@@ -58,6 +62,38 @@ public class LocationView extends JPanel implements PropertyChangeListener {
     /** Given by AppBuilder: what "Back to map" does. */
     public void addBackAction(Runnable action) {
         backButton.addActionListener(e -> action.run());
+    }
+
+    public void setPickup(String itemId, String itemName, CollectItemController controller) {
+        if (pickupButton != null) actionPanel.remove(pickupButton);
+        pickupButton = new JButton("Pick up " + itemName);
+        pickupButton.addActionListener(e -> controller.execute(itemId));
+        actionPanel.add(pickupButton, 0); actionPanel.revalidate(); actionPanel.repaint();
+    }
+
+    public void clearPickup() {
+        if (pickupButton != null) {
+            actionPanel.remove(pickupButton);
+            pickupButton = null;
+            actionPanel.revalidate();
+            actionPanel.repaint();
+        }
+    }
+
+    public void setTalk(String npcId, String npcName, TalkToNpcController controller) {
+        clearTalk();
+        talkButton = new JButton("Talk to " + npcName);
+        talkButton.addActionListener(e -> controller.start(npcId));
+        actionPanel.add(talkButton, 0);
+        actionPanel.revalidate(); actionPanel.repaint();
+    }
+
+    public void clearTalk() {
+        if (talkButton != null) {
+            actionPanel.remove(talkButton);
+            talkButton = null;
+            actionPanel.revalidate(); actionPanel.repaint();
+        }
     }
 
     @Override

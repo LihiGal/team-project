@@ -105,4 +105,14 @@ class JsonDialogueDataAccessObjectTest {
         assertTrue(greeting.getText().length() > 0);
         assertEquals(2, greeting.getOptions().size());
     }
+
+    @Test
+    void realDialogueFilePlacesBothNpcsAndIncludesAnItemReward() {
+        JsonDialogueDataAccessObject dataAccess = new JsonDialogueDataAccessObject("dialogues.json");
+
+        assertEquals("food_trucks", dataAccess.getNpc("shawarma_lady").getLocationId());
+        assertEquals("bahen", dataAccess.getNpc("stressed_ta").getLocationId());
+        DialogueNode help = dataAccess.getNpc("stressed_ta").getNode("help_reply");
+        assertEquals("cheat_sheet", help.getOption("take_cheat_sheet").getOutcome().getItemsGained().get(0));
+    }
 }

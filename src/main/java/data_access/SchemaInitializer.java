@@ -48,6 +48,15 @@ public final class SchemaInitializer {
             addSaveColumn(statement, "saved_at", "INTEGER");
             addSaveColumn(statement, "remaining_time_blocks",
                     "INTEGER NOT NULL DEFAULT 3 CHECK (remaining_time_blocks BETWEEN 0 AND 3)");
+            addSaveColumn(statement, "picked_up_today_json", "TEXT NOT NULL DEFAULT '[]'");
+            statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS inventory_items (
+                        run_id TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+                        slot INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 4),
+                        item_id TEXT NOT NULL,
+                        PRIMARY KEY (run_id, slot)
+                    )
+                    """);
             connection.commit();
         }
     }

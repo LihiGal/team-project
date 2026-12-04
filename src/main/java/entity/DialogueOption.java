@@ -12,11 +12,17 @@ public class DialogueOption {
     private final String id;
     private final String text;
     private final Outcome outcome;
+    private final String nextNodeId;
 
     public DialogueOption(String id, String text, Outcome outcome) {
+        this(id, text, outcome, null);
+    }
+
+    public DialogueOption(String id, String text, Outcome outcome, String nextNodeId) {
         this.id = id;
         this.text = text;
         this.outcome = outcome;
+        this.nextNodeId = nextNodeId;
     }
 
     public String getId() {
@@ -32,4 +38,6 @@ public class DialogueOption {
     public Outcome getOutcome() {
         return outcome;
     }
+
+    public String getNextNodeId() { return nextNodeId; }
 }

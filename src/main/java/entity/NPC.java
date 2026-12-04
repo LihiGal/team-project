@@ -15,12 +15,18 @@ public class NPC {
 
     private final String id;
     private final String name;
+    private final String locationId;
     private final String startNodeId;
     private final List<DialogueNode> nodes;
 
     public NPC(String id, String name, String startNodeId, List<DialogueNode> nodes) {
+        this(id, name, null, startNodeId, nodes);
+    }
+
+    public NPC(String id, String name, String locationId, String startNodeId, List<DialogueNode> nodes) {
         this.id = id;
         this.name = name;
+        this.locationId = locationId;
         this.startNodeId = startNodeId;
         this.nodes = new ArrayList<DialogueNode>(nodes);
     }
@@ -33,6 +39,8 @@ public class NPC {
     public String getName() {
         return name;
     }
+
+    public String getLocationId() { return locationId; }
 
     public String getStartNodeId() {
         return startNodeId;

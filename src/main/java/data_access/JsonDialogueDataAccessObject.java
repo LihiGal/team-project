@@ -87,6 +87,7 @@ public class JsonDialogueDataAccessObject implements DialogueDataAccessInterface
         return new NPC(
                 npcJson.getString("id"),
                 npcJson.getString("name"),
+                npcJson.optString("locationId", null),
                 npcJson.getString("startNodeId"),
                 nodes);
     }
@@ -113,15 +114,18 @@ public class JsonDialogueDataAccessObject implements DialogueDataAccessInterface
                 optionJson.optInt("academic", 0),
                 optionJson.optInt("money", 0));
 
-        Outcome outcome = new Outcome.Builder()
+        Outcome.Builder outcomeBuilder = new Outcome.Builder()
                 .effects(effects)
                 .timeBlocksUsed(1)
-                .message(optionJson.optString("message", ""))
-                .build();
+                .message(optionJson.optString("message", ""));
+        String gainItem = optionJson.optString("gainItem", "");
+        if (!gainItem.isBlank()) outcomeBuilder.gainItem(gainItem);
+        Outcome outcome = outcomeBuilder.build();
 
         return new DialogueOption(
                 optionJson.getString("id"),
                 optionJson.getString("text"),
-                outcome);
+                outcome,
+                optionJson.optString("nextNodeId", null));
     }
 }

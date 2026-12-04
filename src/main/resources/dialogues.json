@@ -3,30 +3,59 @@
     {
       "id": "shawarma_lady",
       "name": "Shawarma Lady",
+      "locationId": "food_trucks",
       "startNodeId": "greeting",
       "nodes": [
         {
           "id": "greeting",
           "text": "Next! What'll it be, kid? And before you ask: no, there is no student discount.",
           "options": [
-            {
-              "id": "ask_about_day",
-              "text": "Ask how her day is going",
-              "message": "She talks your ear off for ten minutes about her grandkids. It is weirdly comforting, but your legs are tired from standing in line.",
-              "energy": -5,
-              "sanity": 10,
-              "academic": 0,
-              "money": 0
-            },
-            {
-              "id": "complain_about_prices",
-              "text": "Complain about the prices",
-              "message": "She points her tongs at you. \"You think tahini grows on trees? Next!\" Everyone in line is staring. You walk away embarrassed.",
-              "energy": 0,
-              "sanity": -10,
-              "academic": 0,
-              "money": 0
-            }
+            {"id": "ask_about_day", "text": "Ask how her day is going", "nextNodeId": "friendly_reply"},
+            {"id": "complain_about_prices", "text": "Complain about the prices", "nextNodeId": "rude_reply"}
+          ]
+        },
+        {
+          "id": "friendly_reply",
+          "text": "She tells you about her grandkids and smiles. What do you say?",
+          "options": [
+            {"id": "thank_her", "text": "Thank her for the story", "message": "The conversation leaves you feeling oddly comforted.", "sanity": 10}
+          ]
+        },
+        {
+          "id": "rude_reply",
+          "text": "She points her tongs at you. You have one chance to recover.",
+          "options": [
+            {"id": "apologize", "text": "Apologize and step aside", "message": "She nods, but the line is still watching.", "sanity": -5}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stressed_ta",
+      "name": "Stressed TA",
+      "locationId": "bahen",
+      "startNodeId": "greeting",
+      "nodes": [
+        {
+          "id": "greeting",
+          "text": "Please tell me you are not here to ask whether the assignment is due tonight.",
+          "options": [
+            {"id": "ask_for_help", "text": "Ask for a debugging hint", "nextNodeId": "help_reply"},
+            {"id": "ask_for_extension", "text": "Ask for an extension", "nextNodeId": "extension_reply"}
+          ]
+        },
+        {
+          "id": "help_reply",
+          "text": "The TA scribbles a few notes and hands you a useful cheat sheet.",
+          "options": [
+            {"id": "take_cheat_sheet", "text": "Take the cheat sheet", "message": "You received a Cheat Sheet.", "gainItem": "cheat_sheet"}
+          ]
+        },
+        {
+          "id": "extension_reply",
+          "text": "The TA sighs. \"I can give you until tomorrow. Do not make me regret it.\"",
+          "options": [
+            {"id": "promise_to_work", "text": "Promise to work on it", "message": "You leave with a little more time and a lot more pressure.", "academic": 5}
           ]
         }
       ]

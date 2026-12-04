@@ -68,6 +68,13 @@ import view.ResultView;
 import view.LocationView;
 import view.MapView;
 import data_access.JsonLocationDataAccessObject;
+import data_access.JsonItemDataAccessObject;
+import interface_adapter.item.CollectItemController;
+import interface_adapter.item.InventoryViewModel;
+import interface_adapter.item.ItemPresenter;
+import interface_adapter.item.UseItemController;
+import use_case.collect_item.CollectItemInteractor;
+import use_case.use_item.UseItemInteractor;
 import interface_adapter.navigate.LocationViewModel;
 import interface_adapter.navigate.MapViewModel;
 import interface_adapter.navigate.NavigateController;
@@ -113,6 +120,9 @@ public class AppBuilder {
     private ResultViewModel resultViewModel;
     private ResultView resultView;
     private AutoSave autoSave;
+    private LocationView locationView;
+    private JsonLocationDataAccessObject locationDataAccessObject;
+    private LocationViewModel locationViewModel;
 
     public AppBuilder(SqliteConnectionProvider connections) {
         userDataAccessObject = new SqliteUserDataAccessObject(connections);
@@ -176,10 +186,12 @@ public class AppBuilder {
         TalkToNpcOutputBoundary presenter = new TalkToNpcPresenter(
                 dialogueViewModel, hudViewModel, viewManagerModel, gameView.getViewName(), resultViewModel);
         TalkToNpcInputBoundary interactor = new TalkToNpcInteractor(
-                gameStateDataAccessObject, dialogueDataAccessObject, presenter, autoSave);
+                gameStateDataAccessObject, dialogueDataAccessObject, presenter, autoSave,
+                locationDataAccessObject);
         TalkToNpcController controller = new TalkToNpcController(interactor);
 
-        gameView.setTalkToNpcController(controller);
+        refreshTalkButton(controller, dialogueDataAccessObject);
+        hudViewModel.addPropertyChangeListener(event -> refreshTalkButton(controller, dialogueDataAccessObject));
         dialogueView.setTalkToNpcController(controller);
         return this;
     }
@@ -313,9 +325,9 @@ public class AppBuilder {
      */
     public AppBuilder addNavigateUseCase() {
         MapViewModel mapViewModel = new MapViewModel();
-        LocationViewModel locationViewModel = new LocationViewModel();
+        locationViewModel = new LocationViewModel();
         MapView mapView = new MapView(mapViewModel, hudViewModel);
-        LocationView locationView = new LocationView(locationViewModel, hudViewModel);
+        locationView = new LocationView(locationViewModel, hudViewModel);
         cardPanel.add(locationView, locationView.getViewName());
         gameView.addMap(mapView);
         locationView.addBackAction(() -> {
@@ -325,10 +337,59 @@ public class AppBuilder {
 
         NavigatePresenter presenter = new NavigatePresenter(hudViewModel, mapViewModel,
                 locationViewModel, resultViewModel, viewManagerModel);
+        locationDataAccessObject = new JsonLocationDataAccessObject("locations.json");
         NavigateInteractor interactor = new NavigateInteractor(gameStateDataAccessObject,
-                new JsonLocationDataAccessObject("locations.json"), presenter, autoSave);
+                locationDataAccessObject, presenter, autoSave);
         mapView.setNavigateController(new NavigateController(interactor));
         return this;
+    }
+
+    /** Adds item collection/use and the inventory panel. */
+    public AppBuilder addItemUseCases() {
+        InventoryViewModel inventoryViewModel = new InventoryViewModel();
+        gameView.addInventory(inventoryViewModel);
+        JsonItemDataAccessObject itemData = new JsonItemDataAccessObject("items.json");
+        ItemPresenter presenter = new ItemPresenter(inventoryViewModel, hudViewModel, gameStateDataAccessObject);
+        CollectItemInteractor collect = new CollectItemInteractor(gameStateDataAccessObject, itemData,
+                locationDataAccessObject, presenter, autoSave);
+        UseItemInteractor use = new UseItemInteractor(gameStateDataAccessObject, itemData, presenter, autoSave);
+        CollectItemController collectController = new CollectItemController(collect);
+        gameView.setUseItemController(new UseItemController(use));
+        refreshPickupButton(collectController, itemData);
+        hudViewModel.addPropertyChangeListener(event -> {
+            presenter.refreshInventory();
+            refreshPickupButton(collectController, itemData);
+        });
+        return this;
+    }
+
+    private void refreshPickupButton(CollectItemController controller, JsonItemDataAccessObject items) {
+        if (locationDataAccessObject == null || gameStateDataAccessObject.getGameState() == null) return;
+        var game = gameStateDataAccessObject.getGameState();
+        var location = locationDataAccessObject.getLocation(game.getCurrentLocationId());
+        locationView.clearPickup();
+        for (String itemId : location.getPickupItemIds()) {
+            if (!game.wasPickedUpToday(itemId) && items.getItem(itemId) != null) {
+                locationView.setPickup(itemId, items.getItem(itemId).getName(), controller);
+                return;
+            }
+        }
+    }
+
+    private void refreshTalkButton(TalkToNpcController controller,
+                                   DialogueDataAccessInterface dialogues) {
+        if (locationDataAccessObject == null || locationViewModel == null
+                || gameStateDataAccessObject.getGameState() == null) return;
+        var game = gameStateDataAccessObject.getGameState();
+        var location = locationDataAccessObject.getLocation(game.getCurrentLocationId());
+        locationView.clearTalk();
+        for (String npcId : location.getNpcIds()) {
+            var npc = dialogues.getNpc(npcId);
+            if (npc != null) {
+                locationView.setTalk(npcId, npc.getName(), controller);
+                return;
+            }
+        }
     }
 
     public JFrame build() {

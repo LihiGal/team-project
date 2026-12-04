@@ -9,6 +9,7 @@ import entity.Player;
 import use_case.GameStateDataAccessInterface;
 import use_case.AutoSave;
 import use_case.GamePersistenceException;
+import use_case.LocationDataAccessInterface;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,19 +28,28 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
     private final DialogueDataAccessInterface dialogueDataAccess;
     private final TalkToNpcOutputBoundary presenter;
     private final AutoSave autoSave;
+    private final LocationDataAccessInterface locations;
 
     public TalkToNpcInteractor(GameStateDataAccessInterface gameStateDataAccess,
                                DialogueDataAccessInterface dialogueDataAccess,
                                TalkToNpcOutputBoundary presenter) {
-        this(gameStateDataAccess, dialogueDataAccess, presenter, null);
+        this(gameStateDataAccess, dialogueDataAccess, presenter, null, null);
     }
 
     public TalkToNpcInteractor(GameStateDataAccessInterface gameStateDataAccess, DialogueDataAccessInterface dialogueDataAccess,
                                TalkToNpcOutputBoundary presenter, AutoSave autoSave){
+        this(gameStateDataAccess, dialogueDataAccess, presenter, autoSave, null);
+    }
+
+    public TalkToNpcInteractor(GameStateDataAccessInterface gameStateDataAccess,
+                               DialogueDataAccessInterface dialogueDataAccess,
+                               TalkToNpcOutputBoundary presenter, AutoSave autoSave,
+                               LocationDataAccessInterface locations){
         this.gameStateDataAccess = gameStateDataAccess;
         this.dialogueDataAccess = dialogueDataAccess;
         this.presenter = presenter;
         this.autoSave = autoSave;
+        this.locations = locations;
     }
 
     @Override
@@ -56,6 +66,8 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
             presenter.prepareFailView("There is nobody here to talk to.");
             return;
         }
+        problem = findProblemWithNpc(gameState, npc);
+        if (problem != null) { presenter.prepareFailView(problem); return; }
 
         DialogueNode node = npc.getStartNode();
         if (node == null) {
@@ -92,6 +104,8 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
             presenter.prepareFailView("There is nobody here to talk to.");
             return;
         }
+        problem = findProblemWithNpc(gameState, npc);
+        if (problem != null) { presenter.prepareFailView(problem); return; }
 
         DialogueNode node = npc.getNode(inputData.getNodeId());
         if (node == null) {
@@ -102,6 +116,23 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
         DialogueOption option = node.getOption(inputData.getOptionId());
         if (option == null) {
             presenter.prepareFailView("That is not something you can say here.");
+            return;
+        }
+
+        if (option.getNextNodeId() != null) {
+            DialogueNode next = npc.getNode(option.getNextNodeId());
+            if (next == null) {
+                presenter.prepareFailView(npc.getName() + " has lost track of the conversation.");
+                return;
+            }
+            List<String> optionIds = new ArrayList<>();
+            List<String> optionTexts = new ArrayList<>();
+            for (DialogueOption nextOption : next.getOptions()) {
+                optionIds.add(nextOption.getId());
+                optionTexts.add(nextOption.getText());
+            }
+            presenter.prepareDialogueView(new StartTalkOutputData(
+                    npc.getId(), npc.getName(), next.getId(), next.getText(), optionIds, optionTexts));
             return;
         }
 
@@ -162,6 +193,18 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
         }
         if (gameState.getStatus() == GameStatus.LOST || gameState.getStatus() == GameStatus.WON) {
             return "This game is over. Start a new game to keep playing.";
+        }
+        if (gameState.getRemainingTimeBlocks() <= 0) {
+            return "You have no time blocks left today.";
+        }
+        return null;
+    }
+
+    private String findProblemWithNpc(GameState gameState, NPC npc) {
+        if (locations == null) return null;
+        var location = locations.getLocation(gameState.getCurrentLocationId());
+        if (location == null || !location.getNpcIds().contains(npc.getId())) {
+            return "There is nobody here to talk to.";
         }
         return null;
     }

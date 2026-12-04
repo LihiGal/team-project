@@ -3,6 +3,7 @@ package data_access;
 import entity.GameState;
 import entity.GameStatus;
 import entity.Player;
+import org.json.JSONArray;
 import use_case.GamePersistenceException;
 import use_case.SaveGameDataAccessInterface;
 import use_case.SavedGameSummary;
@@ -36,6 +37,7 @@ public final class SqliteGameDataAccessObject implements SaveGameDataAccessInter
             try {
                 upsertRun(connection, username, game);
                 upsertSnapshot(connection, game, name);
+                replaceInventory(connection, game);
                 connection.commit();
             } catch (SQLException e) {
                 try {
@@ -71,13 +73,14 @@ public final class SqliteGameDataAccessObject implements SaveGameDataAccessInter
         try (var statement = connection.prepareStatement("""
                 INSERT INTO game_saves
                     (run_id, day, energy, sanity, academic_survival, money, current_location_id,
-                     saved_order, save_name, saved_at, remaining_time_blocks)
-                VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(saved_order), 0) + 1 FROM game_saves), ?, ?, ?)
+                     saved_order, save_name, saved_at, remaining_time_blocks, picked_up_today_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(saved_order), 0) + 1 FROM game_saves), ?, ?, ?, ?)
                 ON CONFLICT(run_id) DO UPDATE SET
                     day = excluded.day, energy = excluded.energy, sanity = excluded.sanity,
                     academic_survival = excluded.academic_survival, money = excluded.money,
                     current_location_id = excluded.current_location_id, saved_order = excluded.saved_order,
-                    saved_at = excluded.saved_at, remaining_time_blocks = excluded.remaining_time_blocks
+                    saved_at = excluded.saved_at, remaining_time_blocks = excluded.remaining_time_blocks,
+                    picked_up_today_json = excluded.picked_up_today_json
                 """)) {
             Player player = game.getPlayer();
             statement.setString(1, game.getRunId().toString());
@@ -90,7 +93,26 @@ public final class SqliteGameDataAccessObject implements SaveGameDataAccessInter
             statement.setString(8, name.isBlank() ? SavedGameSummary.defaultName(game.getRunId()) : name);
             statement.setLong(9, System.currentTimeMillis());
             statement.setInt(10, game.getRemainingTimeBlocks());
+            statement.setString(11, new JSONArray(game.getPickedUpToday()).toString());
             statement.executeUpdate();
+        }
+    }
+
+    private void replaceInventory(Connection connection, GameState game) throws SQLException {
+        try (var delete = connection.prepareStatement("DELETE FROM inventory_items WHERE run_id = ?")) {
+            delete.setString(1, game.getRunId().toString());
+            delete.executeUpdate();
+        }
+        try (var insert = connection.prepareStatement(
+                "INSERT INTO inventory_items (run_id, slot, item_id) VALUES (?, ?, ?)")) {
+            int slot = 0;
+            for (String itemId : game.getInventory().getItemIds()) {
+                insert.setString(1, game.getRunId().toString());
+                insert.setInt(2, slot++);
+                insert.setString(3, itemId);
+                insert.addBatch();
+            }
+            insert.executeBatch();
         }
     }
 
@@ -118,9 +140,19 @@ public final class SqliteGameDataAccessObject implements SaveGameDataAccessInter
                 }
                 Player player = new Player(row.getInt("energy"), row.getInt("sanity"),
                         row.getInt("academic_survival"), row.getInt("money"));
-                return Optional.of(new GameState(UUID.fromString(row.getString("run_id")),
+                GameState game = new GameState(UUID.fromString(row.getString("run_id")),
                         row.getInt("day"), player, row.getString("current_location_id"),
-                        GameStatus.valueOf(row.getString("status")), row.getInt("remaining_time_blocks")));
+                        GameStatus.valueOf(row.getString("status")), row.getInt("remaining_time_blocks"));
+                try (var items = connection.prepareStatement(
+                        "SELECT item_id FROM inventory_items WHERE run_id = ? ORDER BY slot")) {
+                    items.setString(1, game.getRunId().toString());
+                    try (var itemRows = items.executeQuery()) {
+                        while (itemRows.next()) game.getInventory().add(itemRows.getString("item_id"));
+                    }
+                }
+                JSONArray picked = new JSONArray(row.getString("picked_up_today_json"));
+                for (int i = 0; i < picked.length(); i++) game.markPickedUpToday(picked.getString(i));
+                return Optional.of(game);
             }
         } catch (SQLException | IllegalArgumentException e) {
             throw new GamePersistenceException("Could not read the saved game", e);

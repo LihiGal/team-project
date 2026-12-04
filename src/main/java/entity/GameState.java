@@ -1,6 +1,8 @@
 package entity;
 
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Everything about one game in progress. apply(Outcome) is the single place
@@ -21,6 +23,8 @@ public class GameState {
     private String currentLocationId;
     private GameStatus status;
     private int remainingTimeBlocks;
+    private final Inventory inventory;
+    private final Set<String> pickedUpToday;
 
     public GameState(int day, Player player, String currentLocationId) {
         this(UUID.randomUUID(), day, player, currentLocationId, GameStatus.IN_PROGRESS);
@@ -37,6 +41,8 @@ public class GameState {
         this.currentLocationId = currentLocationId;
         this.status = status;
         this.remainingTimeBlocks = remainingTimeBlocks;
+        this.inventory = new Inventory();
+        this.pickedUpToday = new HashSet<>();
     }
 
     /** A new game: Day 1, starting stats, at the Residence. */
@@ -54,6 +60,8 @@ public class GameState {
             return status;
         }
         player.applyEffects(outcome.getEffects());
+        for (String itemId : outcome.getItemsGained()) inventory.add(itemId);
+        for (String itemId : outcome.getItemsLost()) inventory.remove(itemId);
         if (outcome.getNewLocationId() != null) {
             currentLocationId = outcome.getNewLocationId();
         }
@@ -92,6 +100,7 @@ public class GameState {
         day++;
         remainingTimeBlocks = TIME_BLOCK_PER_DAY;
         currentLocationId = START_LOCATION_ID;
+        pickedUpToday.clear();
 
         return status;
       }
@@ -117,6 +126,11 @@ public class GameState {
     }
 
     public int getRemainingTimeBlocks(){return remainingTimeBlocks;}
+
+    public Inventory getInventory() { return inventory; }
+    public boolean wasPickedUpToday(String itemId) { return pickedUpToday.contains(itemId); }
+    public void markPickedUpToday(String itemId) { pickedUpToday.add(itemId); }
+    public Set<String> getPickedUpToday() { return Set.copyOf(pickedUpToday); }
 
     /** Energy it costs to walk to another building today. Story 9 scales this by the weather. */
     public int travelEnergyCost() {

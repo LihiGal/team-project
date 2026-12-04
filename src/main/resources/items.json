@@ -1,0 +1,7 @@
+{
+  "items": [
+    {"id": "coffee", "name": "Coffee", "description": "A tiny cup of emergency energy.", "energy": 20, "sanity": -5},
+    {"id": "earplugs", "name": "Earplugs", "description": "Useful for surviving the library.", "energy": 0, "sanity": 0},
+    {"id": "cheat_sheet", "name": "Cheat Sheet", "description": "Probably not allowed.", "energy": 0, "sanity": 0}
+  ]
+}
