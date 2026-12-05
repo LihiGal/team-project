@@ -84,9 +84,12 @@ public class JsonDialogueDataAccessObject implements DialogueDataAccessInterface
             nodes.add(readNode(nodeArray.getJSONObject(i)));
         }
 
+        // The persona is optional. A character without one still works;
+        // the LLM just has less to go on when writing their lines.
         return new NPC(
                 npcJson.getString("id"),
                 npcJson.getString("name"),
+                npcJson.optString("persona", ""),
                 npcJson.getString("startNodeId"),
                 nodes);
     }

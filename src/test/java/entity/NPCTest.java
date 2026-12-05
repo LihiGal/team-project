@@ -32,6 +32,20 @@ class NPCTest {
     }
 
     @Test
+    void personaIsEmptyWhenNoneIsGiven() {
+        NPC npc = makeNpc();
+        assertEquals("", npc.getPersona());
+    }
+
+    @Test
+    void personaIsKeptWhenGiven() {
+        NPC npc = new NPC("ta", "Stressed TA", "Tired and dry.", "greeting",
+                new ArrayList<DialogueNode>());
+        assertEquals("Tired and dry.", npc.getPersona());
+        assertEquals("greeting", npc.getStartNodeId());
+    }
+
+    @Test
     void getNodeFindsNodeById() {
         NPC npc = makeNpc();
         assertEquals("Bye!", npc.getNode("goodbye").getText());

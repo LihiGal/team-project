@@ -40,3 +40,7 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Secrets ###
+# Your own LLM API key lives in .env (see .env.example). Never commit it.
+.env

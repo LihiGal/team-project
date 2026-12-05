@@ -24,14 +24,23 @@ import java.util.List;
  * conversation is the part that changes the game: the response's Outcome
  * is handed to GameState.apply(), which is the one place where stats
  * change and where the time block is used up.
+ *
+ * Every time the player picks a response, the character's reply is
+ * written by a dialogue generator (Story 11). The generator only picks
+ * the words. Which node comes next and what the Outcome does were
+ * already decided by the dialogue tree before the generator is asked.
  */
 public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
+
+    /** What the generator is told about the weather until Story 9 adds real weather. */
+    public static final String WEATHER_UNKNOWN = "unknown";
 
     private final GameStateDataAccessInterface gameStateDataAccess;
     private final DialogueDataAccessInterface dialogueDataAccess;
     private final LocationDataAccessInterface locationDataAccess;
     private final TalkToNpcOutputBoundary presenter;
     private final AutoSave autoSave;
+    private final NpcDialogueGeneratorInterface dialogueGenerator;
 
     public TalkToNpcInteractor(GameStateDataAccessInterface gameStateDataAccess,
                                DialogueDataAccessInterface dialogueDataAccess,
@@ -45,11 +54,24 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
                                DialogueDataAccessInterface dialogueDataAccess,
                                LocationDataAccessInterface locationDataAccess,
                                TalkToNpcOutputBoundary presenter, AutoSave autoSave) {
+        this(gameStateDataAccess, dialogueDataAccess, locationDataAccess, presenter, autoSave, null);
+    }
+
+    /**
+     * @param autoSave          saves the game when a conversation ends the day or the game; may be null in tests
+     * @param dialogueGenerator writes the characters' replies; if null, the scripted lines are used as they are
+     */
+    public TalkToNpcInteractor(GameStateDataAccessInterface gameStateDataAccess,
+                               DialogueDataAccessInterface dialogueDataAccess,
+                               LocationDataAccessInterface locationDataAccess,
+                               TalkToNpcOutputBoundary presenter, AutoSave autoSave,
+                               NpcDialogueGeneratorInterface dialogueGenerator) {
         this.gameStateDataAccess = gameStateDataAccess;
         this.dialogueDataAccess = dialogueDataAccess;
         this.locationDataAccess = locationDataAccess;
         this.presenter = presenter;
         this.autoSave = autoSave;
+        this.dialogueGenerator = dialogueGenerator;
     }
 
     @Override
@@ -110,7 +132,9 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
             return;
         }
 
-        presenter.prepareDialogueView(makeDialogueData(npc, node));
+        // The greeting is always the scripted one, so the conversation
+        // opens straight away instead of waiting for the LLM.
+        presenter.prepareDialogueView(makeDialogueData(npc, node, node.getText()));
     }
 
     @Override
@@ -153,7 +177,8 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
                 presenter.prepareFailView(npc.getName() + " has lost track of the conversation.");
                 return;
             }
-            presenter.prepareDialogueView(makeDialogueData(npc, nextNode));
+            String reply = writeReply(npc, gameState, option, nextNode.getText());
+            presenter.prepareDialogueView(makeDialogueData(npc, nextNode, reply));
             return;
         }
 
@@ -189,9 +214,13 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
             }
         }
 
+        // The outcome is already applied, so the character can react to
+        // how the player is doing now.
+        String reply = writeReply(npc, gameState, option, option.getOutcome().getMessage());
+
         Player player = gameState.getPlayer();
         ChooseOptionOutputData outputData = new ChooseOptionOutputData(
-                option.getOutcome().getMessage(),
+                reply,
                 player.getEnergy(),
                 player.getSanity(),
                 player.getAcademicSurvival(),
@@ -242,10 +271,51 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
     }
 
     /**
+     * Gets the character's reply to the response the player just picked.
+     *
+     * @param scriptedLine the line from dialogues.json for this moment.
+     *                     It is what the player sees if there is no
+     *                     generator or the generator fails.
+     */
+    private String writeReply(NPC npc, GameState gameState, DialogueOption option, String scriptedLine) {
+        // Nothing to rewrite, and nobody to rewrite it.
+        if (dialogueGenerator == null || scriptedLine.isEmpty()) {
+            return scriptedLine;
+        }
+
+        NpcDialogueRequest request = new NpcDialogueRequest(
+                npc.getName(),
+                npc.getPersona(),
+                WEATHER_UNKNOWN,
+                describePlayer(gameState),
+                option.getText(),
+                scriptedLine);
+        try {
+            return dialogueGenerator.generate(request);
+        } catch (NpcDialogueException e) {
+            // A missing reply must never stop the game.
+            return scriptedLine;
+        }
+    }
+
+    /** The day and the four stats in one line, for the generator to react to. */
+    private String describePlayer(GameState gameState) {
+        Player player = gameState.getPlayer();
+        return "Day " + gameState.getDay() + " of " + GameState.TOTAL_DAYS
+                + ". Energy " + player.getEnergy() + " out of 100"
+                + ", Sanity " + player.getSanity() + " out of 100"
+                + ", Academic Survival " + player.getAcademicSurvival() + " out of 100"
+                + ", Money $" + player.getMoney() + ".";
+    }
+
+    /**
      * Packs up one step of a conversation for the presenter: what the
      * character says at this node and the responses the player can pick.
+     *
+     * @param text what the character says. Usually node.getText(), but
+     *             after a response it is the generator's version of it.
      */
-    private StartTalkOutputData makeDialogueData(NPC npc, DialogueNode node) {
+    private StartTalkOutputData makeDialogueData(NPC npc, DialogueNode node, String text) {
         // Split the options into two lists of plain Strings for the presenter.
         List<String> optionIds = new ArrayList<String>();
         List<String> optionTexts = new ArrayList<String>();
@@ -256,7 +326,7 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
         }
 
         return new StartTalkOutputData(
-                npc.getId(), npc.getName(), node.getId(), node.getText(),
+                npc.getId(), npc.getName(), node.getId(), text,
                 optionIds, optionTexts);
     }
 }

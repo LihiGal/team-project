@@ -136,6 +136,25 @@ class TalkToNpcInteractorTest {
         }
     }
 
+    /**
+     * Fake dialogue generator: stands in for the LLM. It remembers every
+     * request it was given and answers with whatever the test set up.
+     */
+    private static class FakeDialogueGenerator implements NpcDialogueGeneratorInterface {
+        private final List<NpcDialogueRequest> requests = new ArrayList<NpcDialogueRequest>();
+        private String reply = "A reply written by the generator.";
+        private boolean fails = false;
+
+        @Override
+        public String generate(NpcDialogueRequest request) {
+            requests.add(request);
+            if (fails) {
+                throw new NpcDialogueException("The fake LLM is down.");
+            }
+            return reply;
+        }
+    }
+
     /** Fake presenter: remembers what the interactor told it. */
     private static class FakePresenter implements TalkToNpcOutputBoundary {
         private NpcsHereOutputData npcsHereData;
@@ -175,6 +194,7 @@ class TalkToNpcInteractorTest {
     private TalkToNpcInteractor interactor;
     private FakeSaveDao saveDao;
     private FakeLocationDataAccess locationDataAccess;
+    private FakeDialogueDataAccess guideDataAccess;
 
     /**
      * Every test starts with a new game and a vendor who has one greeting
@@ -238,10 +258,11 @@ class TalkToNpcInteractorTest {
         List<DialogueNode> nodes = new ArrayList<DialogueNode>();
         nodes.add(new DialogueNode("greeting", "Need directions?", greetingOptions));
         nodes.add(new DialogueNode("more", "There is a snack stand.", moreOptions));
-        NPC guide = new NPC("guide", "Guide", "greeting", nodes);
+        NPC guide = new NPC("guide", "Guide", "Knows every building on campus.", "greeting", nodes);
+        guideDataAccess = new FakeDialogueDataAccess(guide);
 
         interactor = new TalkToNpcInteractor(
-                gameStateDataAccess, new FakeDialogueDataAccess(guide), locationDataAccess, presenter);
+                gameStateDataAccess, guideDataAccess, locationDataAccess, presenter);
     }
 
     // ---------- lookAround ----------
@@ -617,6 +638,136 @@ class TalkToNpcInteractorTest {
         assertNull(presenter.errorMessage);
         assertEquals(0, presenter.resultData.getMoney());
         assertEquals(70, presenter.resultData.getEnergy());
+    }
+
+    // ---------- choose, with a dialogue generator (Story 11) ----------
+
+    /** Rebuilds the interactor around the guide and a fake generator. */
+    private FakeDialogueGenerator useTheGuideWithAGenerator() {
+        useTheGuideWithABranchingConversation();
+        FakeDialogueGenerator generator = new FakeDialogueGenerator();
+        interactor = new TalkToNpcInteractor(gameStateDataAccess, guideDataAccess,
+                locationDataAccess, presenter, null, generator);
+        return generator;
+    }
+
+    @Test
+    void theReplyThatEndsAConversationComesFromTheGenerator() {
+        FakeDialogueGenerator generator = useTheGuideWithAGenerator();
+        generator.reply = "Best snack on campus, enjoy.";
+
+        interactor.choose(new ChooseOptionInputData("guide", "more", "buy_snack"));
+
+        assertEquals("Best snack on campus, enjoy.", presenter.resultData.getMessage());
+        // The words changed, but the outcome is still the scripted one.
+        assertEquals(42, presenter.resultData.getMoney());
+        assertEquals(2, gameStateDataAccess.getGameState().getRemainingTimeBlocks());
+    }
+
+    @Test
+    void theReplyThatLeadsToAnotherNodeComesFromTheGenerator() {
+        FakeDialogueGenerator generator = useTheGuideWithAGenerator();
+        generator.reply = "Snack stand, straight ahead.";
+
+        interactor.choose(new ChooseOptionInputData("guide", "greeting", "ask_more"));
+
+        assertEquals("Snack stand, straight ahead.", presenter.dialogueData.getText());
+        // The next node and its options are still the scripted ones.
+        assertEquals("more", presenter.dialogueData.getNodeId());
+        assertEquals("buy_snack", presenter.dialogueData.getOptionIds().get(0));
+    }
+
+    @Test
+    void theGeneratorIsToldWhoIsSpeakingAndWhatThePlayerSaid() {
+        FakeDialogueGenerator generator = useTheGuideWithAGenerator();
+
+        interactor.choose(new ChooseOptionInputData("guide", "more", "buy_snack"));
+
+        assertEquals(1, generator.requests.size());
+        NpcDialogueRequest request = generator.requests.get(0);
+        assertEquals("Guide", request.getNpcName());
+        assertEquals("Knows every building on campus.", request.getPersona());
+        assertEquals("Buy a snack ($8)", request.getPlayerChoice());
+        assertEquals("You eat the snack.", request.getScriptedLine());
+        assertEquals(TalkToNpcInteractor.WEATHER_UNKNOWN, request.getWeather());
+    }
+
+    @Test
+    void theGeneratorSeesThePlayersStatsAfterTheOutcome() {
+        FakeDialogueGenerator generator = useTheGuideWithAGenerator();
+        gameStateDataAccess.gameState = new GameState(1, new Player(50, 60, 70, 50), "residence");
+
+        interactor.choose(new ChooseOptionInputData("guide", "more", "buy_snack"));
+
+        // The snack gave Energy +20 and cost $8 before the reply was written.
+        assertEquals("Day 1 of 7. Energy 70 out of 100, Sanity 60 out of 100, "
+                        + "Academic Survival 70 out of 100, Money $42.",
+                generator.requests.get(0).getPlayerSummary());
+    }
+
+    @Test
+    void theScriptedLineIsUsedWhenTheGeneratorFails() {
+        FakeDialogueGenerator generator = useTheGuideWithAGenerator();
+        generator.fails = true;
+
+        interactor.choose(new ChooseOptionInputData("guide", "more", "buy_snack"));
+
+        assertEquals("You eat the snack.", presenter.resultData.getMessage());
+        assertNull(presenter.errorMessage);
+        // The game still moved on as normal.
+        assertEquals(42, presenter.resultData.getMoney());
+    }
+
+    @Test
+    void theScriptedNodeTextIsUsedWhenTheGeneratorFails() {
+        FakeDialogueGenerator generator = useTheGuideWithAGenerator();
+        generator.fails = true;
+
+        interactor.choose(new ChooseOptionInputData("guide", "greeting", "ask_more"));
+
+        assertEquals("There is a snack stand.", presenter.dialogueData.getText());
+        assertNull(presenter.errorMessage);
+    }
+
+    @Test
+    void theGreetingIsAlwaysTheScriptedOne() {
+        FakeDialogueGenerator generator = useTheGuideWithAGenerator();
+
+        interactor.start(new StartTalkInputData("guide"));
+
+        assertEquals("Need directions?", presenter.dialogueData.getText());
+        assertEquals(0, generator.requests.size());
+    }
+
+    @Test
+    void theGeneratorIsNotAskedWhenTheResponseIsRefused() {
+        FakeDialogueGenerator generator = useTheGuideWithAGenerator();
+        // Cannot afford the $8 snack.
+        gameStateDataAccess.gameState = new GameState(1, new Player(50, 50, 50, 5), "residence");
+
+        interactor.choose(new ChooseOptionInputData("guide", "more", "buy_snack"));
+
+        assertNotNull(presenter.errorMessage);
+        assertEquals(0, generator.requests.size());
+    }
+
+    @Test
+    void theGeneratorIsNotAskedWhenThereIsNoScriptedLineToRewrite() {
+        FakeDialogueGenerator generator = new FakeDialogueGenerator();
+        DialogueOption silentOption = new DialogueOption("nod", "Nod",
+                new Outcome.Builder().timeBlocksUsed(1).build());
+        List<DialogueOption> options = new ArrayList<DialogueOption>();
+        options.add(silentOption);
+        List<DialogueNode> nodes = new ArrayList<DialogueNode>();
+        nodes.add(new DialogueNode("greeting", "Hello.", options));
+        NPC vendor = new NPC("vendor", "Vendor", "greeting", nodes);
+        interactor = new TalkToNpcInteractor(gameStateDataAccess, new FakeDialogueDataAccess(vendor),
+                locationDataAccess, presenter, null, generator);
+
+        interactor.choose(new ChooseOptionInputData("vendor", "greeting", "nod"));
+
+        assertEquals("", presenter.resultData.getMessage());
+        assertEquals(0, generator.requests.size());
     }
 
     // ---------- leave ----------

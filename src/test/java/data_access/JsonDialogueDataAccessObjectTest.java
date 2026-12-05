@@ -66,6 +66,15 @@ class JsonDialogueDataAccessObjectTest {
     }
 
     @Test
+    void readsThePersonaAndDefaultsToEmptyWhenItIsLeftOut() {
+        JsonDialogueDataAccessObject dataAccess =
+                new JsonDialogueDataAccessObject("test_dialogues.json");
+
+        assertEquals("Speaks only in test data.", dataAccess.getNpc("test_npc").getPersona());
+        assertEquals("", dataAccess.getNpc("second_npc").getPersona());
+    }
+
+    @Test
     void optionThatEndsTheConversationUsesOneTimeBlock() {
         JsonDialogueDataAccessObject dataAccess =
                 new JsonDialogueDataAccessObject("test_dialogues.json");
@@ -147,6 +156,14 @@ class JsonDialogueDataAccessObjectTest {
         NPC stressedTa = dataAccess.getNpc("stressed_ta");
         assertNotNull(stressedTa);
         assertEquals("Stressed TA", stressedTa.getName());
+    }
+
+    @Test
+    void realCharactersHaveAPersonaForTheLlm() {
+        JsonDialogueDataAccessObject dataAccess = new JsonDialogueDataAccessObject("dialogues.json");
+
+        assertTrue(dataAccess.getNpc("shawarma_lady").getPersona().length() > 0);
+        assertTrue(dataAccess.getNpc("stressed_ta").getPersona().length() > 0);
     }
 
     @Test

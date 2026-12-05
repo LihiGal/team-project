@@ -3,6 +3,7 @@
     {
       "id": "shawarma_lady",
       "name": "Shawarma Lady",
+      "persona": "Has run the busiest food truck on St. George Street for twenty years. Blunt, fast-talking and impatient with anyone holding up the line, but she has a soft spot for students who look hungry or worn out. Calls everyone 'kid'.",
       "startNodeId": "greeting",
       "nodes": [
         {
@@ -63,6 +64,7 @@
     {
       "id": "stressed_ta",
       "name": "Stressed TA",
+      "persona": "A sleep-deprived graduate student drowning in marking. Dry, deadpan and overwhelmed, and runs on vending-machine coffee, but honestly wants students to understand the material.",
       "startNodeId": "greeting",
       "nodes": [
         {

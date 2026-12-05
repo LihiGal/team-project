@@ -29,7 +29,11 @@ import use_case.user.PasswordHasher;
 import use_case.user.UserDataAccessInterface;
 import view.LoginView;
 import data_access.InMemoryGameStateDataAccessObject;
+import data_access.FallbackNpcDialogueGenerator;
 import data_access.JsonDialogueDataAccessObject;
+import data_access.LlmApiKey;
+import data_access.LlmNpcDialogueGenerator;
+import data_access.ScriptedNpcDialogueGenerator;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.hud.HudState;
 import interface_adapter.hud.HudViewModel;
@@ -40,6 +44,7 @@ import interface_adapter.persistence.PersistencePresenter;
 import interface_adapter.persistence.PersistenceViewModel;
 import interface_adapter.talk_to_npc.DialogueViewModel;
 import interface_adapter.talk_to_npc.NpcsHereViewModel;
+import interface_adapter.talk_to_npc.SwingThreadTalkToNpcPresenter;
 import interface_adapter.talk_to_npc.TalkToNpcController;
 import interface_adapter.talk_to_npc.TalkToNpcPresenter;
 import interface_adapter.end_day.EndDayController;
@@ -58,6 +63,7 @@ import use_case.new_game.NewGameInputBoundary;
 import use_case.new_game.NewGameInteractor;
 import use_case.new_game.NewGameOutputBoundary;
 import use_case.talk_to_npc.DialogueDataAccessInterface;
+import use_case.talk_to_npc.NpcDialogueGeneratorInterface;
 import use_case.talk_to_npc.TalkToNpcInputBoundary;
 import use_case.talk_to_npc.TalkToNpcInteractor;
 import use_case.talk_to_npc.TalkToNpcOutputBoundary;
@@ -94,6 +100,9 @@ import javax.swing.JOptionPane;
  * Call order: add views first, then use cases, then build().
  */
 public class AppBuilder {
+
+    /** How long the LLM gets to write a reply before the scripted line is used instead. */
+    private static final long LLM_TIMEOUT_MILLIS = 4000;
 
     private final JPanel cardPanel = new JPanel();
     private final CardLayout cardLayout = new CardLayout();
@@ -186,12 +195,15 @@ public class AppBuilder {
     public AppBuilder addTalkToNpcUseCase() {
         DialogueDataAccessInterface dialogueDataAccessObject =
                 new JsonDialogueDataAccessObject("dialogues.json");
-        TalkToNpcOutputBoundary presenter = new TalkToNpcPresenter(
+        // Picking a response runs on a background thread (the LLM can be
+        // slow), so the presenter is wrapped to bring its screen updates
+        // back onto Swing's thread.
+        TalkToNpcOutputBoundary presenter = new SwingThreadTalkToNpcPresenter(new TalkToNpcPresenter(
                 dialogueViewModel, npcsHereViewModel, hudViewModel, viewManagerModel,
-                gameView.getViewName(), resultViewModel);
+                gameView.getViewName(), resultViewModel));
         TalkToNpcInputBoundary interactor = new TalkToNpcInteractor(
                 gameStateDataAccessObject, dialogueDataAccessObject, locationDataAccessObject,
-                presenter, autoSave);
+                presenter, autoSave, makeDialogueGenerator());
         TalkToNpcController controller = new TalkToNpcController(interactor);
 
         dialogueView.setTalkToNpcController(controller);
@@ -219,6 +231,26 @@ public class AppBuilder {
             }
         });
         return this;
+    }
+
+    /**
+     * Picks who writes the characters' replies.
+     *
+     * With an API key (see LlmApiKey), the LLM writes them, and the
+     * scripted lines step in whenever it is slow or fails. With no key,
+     * the scripted lines are used from the start and the LLM is never
+     * contacted.
+     */
+    private NpcDialogueGeneratorInterface makeDialogueGenerator() {
+        NpcDialogueGeneratorInterface scripted = new ScriptedNpcDialogueGenerator();
+
+        String apiKey = LlmApiKey.find();
+        if (apiKey == null) {
+            return scripted;
+        }
+
+        NpcDialogueGeneratorInterface llm = new LlmNpcDialogueGenerator(apiKey, LLM_TIMEOUT_MILLIS);
+        return new FallbackNpcDialogueGenerator(llm, scripted, LLM_TIMEOUT_MILLIS);
     }
 
     public AppBuilder addLoginView(){

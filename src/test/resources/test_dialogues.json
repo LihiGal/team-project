@@ -3,6 +3,7 @@
     {
       "id": "test_npc",
       "name": "Test Person",
+      "persona": "Speaks only in test data.",
       "startNodeId": "hello",
       "nodes": [
         {

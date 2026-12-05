@@ -12,17 +12,28 @@ import java.util.List;
  *
  * Where a character stands is not stored here. Each Location lists the
  * ids of the characters who are there (see locations.json).
+ *
+ * The persona is a short description of who the character is and how
+ * they talk. The game rules never look at it. It is only handed to the
+ * LLM so it can write the character's lines in the right voice.
  */
 public class NPC {
 
     private final String id;
     private final String name;
+    private final String persona;
     private final String startNodeId;
     private final List<DialogueNode> nodes;
 
+    /** A character with no persona written for them yet. */
     public NPC(String id, String name, String startNodeId, List<DialogueNode> nodes) {
+        this(id, name, "", startNodeId, nodes);
+    }
+
+    public NPC(String id, String name, String persona, String startNodeId, List<DialogueNode> nodes) {
         this.id = id;
         this.name = name;
+        this.persona = persona;
         this.startNodeId = startNodeId;
         this.nodes = new ArrayList<DialogueNode>(nodes);
     }
@@ -34,6 +45,11 @@ public class NPC {
     /** The name shown to the player, e.g. "Shawarma Lady". */
     public String getName() {
         return name;
+    }
+
+    /** Who the character is and how they talk, or "" if nobody wrote one. */
+    public String getPersona() {
+        return persona;
     }
 
     public String getStartNodeId() {
