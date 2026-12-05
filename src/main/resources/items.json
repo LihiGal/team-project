@@ -1,0 +1,8 @@
+{
+  "items": [
+    {"id": "coffee", "name": "Coffee", "description": "A strong cup of coffee.", "energy": 20, "sanity": -5, "academic": 0, "money": 0},
+    {"id": "earplugs", "name": "Earplugs", "description": "A little quiet for a loud campus.", "energy": 0, "sanity": 0, "academic": 0, "money": 0},
+    {"id": "cheat_sheet", "name": "Cheat Sheet", "description": "Probably not allowed in the exam hall.", "energy": 0, "sanity": 0, "academic": 0, "money": 0},
+    {"id": "protein_bar", "name": "Protein Bar", "description": "A dense, slightly stale snack.", "energy": 10, "sanity": 0, "academic": 0, "money": 0}
+  ]
+}

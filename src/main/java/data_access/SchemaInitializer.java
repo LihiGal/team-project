@@ -44,6 +44,21 @@ public final class SchemaInitializer {
                     )
                     """);
             statement.executeUpdate("CREATE INDEX IF NOT EXISTS runs_by_username ON runs(username)");
+            statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS inventory_items (
+                        run_id TEXT NOT NULL REFERENCES runs(run_id),
+                        slot INTEGER NOT NULL,
+                        item_id TEXT NOT NULL,
+                        PRIMARY KEY (run_id, slot)
+                    )
+                    """);
+            statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS picked_up_today (
+                        run_id TEXT NOT NULL REFERENCES runs(run_id),
+                        item_id TEXT NOT NULL,
+                        PRIMARY KEY (run_id, item_id)
+                    )
+                    """);
             addSaveColumn(statement, "save_name", "TEXT NOT NULL DEFAULT ''");
             addSaveColumn(statement, "saved_at", "INTEGER");
             addSaveColumn(statement, "remaining_time_blocks",

@@ -1,6 +1,8 @@
 package entity;
 
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Everything about one game in progress. apply(Outcome) is the single place
@@ -21,6 +23,8 @@ public class GameState {
     private String currentLocationId;
     private GameStatus status;
     private int remainingTimeBlocks;
+    private final Inventory inventory;
+    private final Set<String> pickedUpToday;
 
     public GameState(int day, Player player, String currentLocationId) {
         this(UUID.randomUUID(), day, player, currentLocationId, GameStatus.IN_PROGRESS);
@@ -31,12 +35,20 @@ public class GameState {
     }
 
     public GameState(UUID runId, int day, Player player, String currentLocationId, GameStatus status, int remainingTimeBlocks) {
+        this(runId, day, player, currentLocationId, status, remainingTimeBlocks,
+                new Inventory(), new HashSet<String>());
+    }
+
+    public GameState(UUID runId, int day, Player player, String currentLocationId, GameStatus status,
+                     int remainingTimeBlocks, Inventory inventory, Set<String> pickedUpToday) {
         this.runId = runId;
         this.day = day;
         this.player = player;
         this.currentLocationId = currentLocationId;
         this.status = status;
         this.remainingTimeBlocks = remainingTimeBlocks;
+        this.inventory = inventory == null ? new Inventory() : inventory;
+        this.pickedUpToday = pickedUpToday == null ? new HashSet<String>() : new HashSet<>(pickedUpToday);
     }
 
     /** A new game: Day 1, starting stats, at the Residence. */
@@ -54,6 +66,10 @@ public class GameState {
             return status;
         }
         player.applyEffects(outcome.getEffects());
+        inventory.addAll(outcome.getItemsGained());
+        for (String itemId : outcome.getItemsLost()) {
+            inventory.remove(itemId);
+        }
         if (outcome.getNewLocationId() != null) {
             currentLocationId = outcome.getNewLocationId();
         }
@@ -92,6 +108,7 @@ public class GameState {
         day++;
         remainingTimeBlocks = TIME_BLOCK_PER_DAY;
         currentLocationId = START_LOCATION_ID;
+        pickedUpToday.clear();
 
         return status;
       }
@@ -117,6 +134,14 @@ public class GameState {
     }
 
     public int getRemainingTimeBlocks(){return remainingTimeBlocks;}
+
+    public Inventory getInventory() { return inventory; }
+
+    public Set<String> getPickedUpToday() {
+        return java.util.Collections.unmodifiableSet(pickedUpToday);
+    }
+
+    public void markPickedUpToday(String itemId) { pickedUpToday.add(itemId); }
 
     /** Energy it costs to walk to another building today. Story 9 scales this by the weather. */
     public int travelEnergyCost() {

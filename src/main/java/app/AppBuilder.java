@@ -71,6 +71,16 @@ import view.ViewManager;
 import view.ResultView;
 import view.LocationView;
 import view.MapView;
+import view.InventoryPanel;
+import view.PickupPanel;
+import interface_adapter.item.InventoryViewModel;
+import interface_adapter.item.PickupViewModel;
+import interface_adapter.item.ItemController;
+import interface_adapter.item.ItemPresenter;
+import data_access.JsonItemDataAccessObject;
+import use_case.collect_item.CollectItemInteractor;
+import use_case.use_item.UseItemInteractor;
+import use_case.use_item.UseItemInputBoundary;
 import data_access.JsonLocationDataAccessObject;
 import interface_adapter.navigate.LocationViewModel;
 import interface_adapter.navigate.MapViewModel;
@@ -124,6 +134,10 @@ public class AppBuilder {
     private ResultViewModel resultViewModel;
     private ResultView resultView;
     private AutoSave autoSave;
+    private InventoryViewModel inventoryViewModel;
+    private PickupPanel pickupPanel;
+    private PickupPanel locationPickupPanel;
+    private InventoryPanel inventoryPanel;
 
     public AppBuilder(SqliteConnectionProvider connections) {
         userDataAccessObject = new SqliteUserDataAccessObject(connections);
@@ -365,6 +379,39 @@ public class AppBuilder {
         NavigateInteractor interactor = new NavigateInteractor(gameStateDataAccessObject,
                 locationDataAccessObject, presenter, autoSave);
         mapView.setNavigateController(new NavigateController(interactor));
+        return this;
+    }
+
+    /** Adds the data-driven pickup and use-item flow without changing Story 7. */
+    public AppBuilder addItemUseCase() {
+        JsonItemDataAccessObject itemData = new JsonItemDataAccessObject("items.json");
+        inventoryViewModel = new InventoryViewModel();
+        PickupViewModel pickupViewModel = new PickupViewModel();
+        inventoryPanel = new InventoryPanel(inventoryViewModel, itemData);
+        gameView.addInventory(inventoryPanel);
+        pickupPanel = new PickupPanel(pickupViewModel, itemData);
+        gameView.addPickupPanel(pickupPanel);
+        if (locationView != null) {
+            locationPickupPanel = new PickupPanel(pickupViewModel, itemData);
+            locationView.addPickupPanel(locationPickupPanel);
+        }
+
+        ItemPresenter presenter = new ItemPresenter(inventoryViewModel, pickupViewModel, hudViewModel, resultViewModel,
+                viewManagerModel, gameView.getViewName());
+        CollectItemInteractor collect = new CollectItemInteractor(gameStateDataAccessObject,
+                itemData, locationDataAccessObject, presenter);
+        UseItemInputBoundary use = new UseItemInteractor(gameStateDataAccessObject, itemData, presenter);
+        ItemController controller = new ItemController(collect, use);
+        inventoryPanel.setController(controller);
+        pickupPanel.setController(controller);
+        if (locationPickupPanel != null) locationPickupPanel.setController(controller);
+
+        hudViewModel.addPropertyChangeListener(evt -> {
+            if (evt.getNewValue() instanceof HudState) {
+                collect.lookAround();
+            }
+        });
+        collect.lookAround();
         return this;
     }
 

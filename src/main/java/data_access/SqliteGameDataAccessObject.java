@@ -3,6 +3,7 @@ package data_access;
 import entity.GameState;
 import entity.GameStatus;
 import entity.Player;
+import entity.Inventory;
 import use_case.GamePersistenceException;
 import use_case.SaveGameDataAccessInterface;
 import use_case.SavedGameSummary;
@@ -36,6 +37,7 @@ public final class SqliteGameDataAccessObject implements SaveGameDataAccessInter
             try {
                 upsertRun(connection, username, game);
                 upsertSnapshot(connection, game, name);
+                replaceItems(connection, game);
                 connection.commit();
             } catch (SQLException e) {
                 try {
@@ -47,6 +49,27 @@ public final class SqliteGameDataAccessObject implements SaveGameDataAccessInter
             }
         } catch (SQLException e) {
             throw new GamePersistenceException("Could not write the saved game", e);
+        }
+    }
+
+    private void replaceItems(Connection connection, GameState game) throws SQLException {
+        try (var deleteInventory = connection.prepareStatement("DELETE FROM inventory_items WHERE run_id = ?");
+             var deletePicked = connection.prepareStatement("DELETE FROM picked_up_today WHERE run_id = ?")) {
+            deleteInventory.setString(1, game.getRunId().toString());
+            deleteInventory.executeUpdate();
+            deletePicked.setString(1, game.getRunId().toString());
+            deletePicked.executeUpdate();
+        }
+        try (var insert = connection.prepareStatement("INSERT INTO inventory_items(run_id, slot, item_id) VALUES (?, ?, ?)");
+             var picked = connection.prepareStatement("INSERT INTO picked_up_today(run_id, item_id) VALUES (?, ?)")) {
+            int slot = 0;
+            for (String itemId : game.getInventory().getItemIds()) {
+                insert.setString(1, game.getRunId().toString()); insert.setInt(2, slot++); insert.setString(3, itemId); insert.addBatch();
+            }
+            for (String itemId : game.getPickedUpToday()) {
+                picked.setString(1, game.getRunId().toString()); picked.setString(2, itemId); picked.addBatch();
+            }
+            insert.executeBatch(); picked.executeBatch();
         }
     }
 
@@ -118,9 +141,19 @@ public final class SqliteGameDataAccessObject implements SaveGameDataAccessInter
                 }
                 Player player = new Player(row.getInt("energy"), row.getInt("sanity"),
                         row.getInt("academic_survival"), row.getInt("money"));
-                return Optional.of(new GameState(UUID.fromString(row.getString("run_id")),
+                UUID savedRunId = UUID.fromString(row.getString("run_id"));
+                Inventory inventory = new Inventory();
+                var pickedUp = new java.util.HashSet<String>();
+                try (var itemRows = connection.prepareStatement("SELECT item_id FROM inventory_items WHERE run_id = ? ORDER BY slot");
+                     var pickedRows = connection.prepareStatement("SELECT item_id FROM picked_up_today WHERE run_id = ?")) {
+                    itemRows.setString(1, savedRunId.toString());
+                    try (var items = itemRows.executeQuery()) { while (items.next()) inventory.add(items.getString("item_id")); }
+                    pickedRows.setString(1, savedRunId.toString());
+                    try (var items = pickedRows.executeQuery()) { while (items.next()) pickedUp.add(items.getString("item_id")); }
+                }
+                return Optional.of(new GameState(savedRunId,
                         row.getInt("day"), player, row.getString("current_location_id"),
-                        GameStatus.valueOf(row.getString("status")), row.getInt("remaining_time_blocks")));
+                        GameStatus.valueOf(row.getString("status")), row.getInt("remaining_time_blocks"), inventory, pickedUp));
             }
         } catch (SQLException | IllegalArgumentException e) {
             throw new GamePersistenceException("Could not read the saved game", e);
