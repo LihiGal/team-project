@@ -29,6 +29,7 @@ public class ResultView extends JPanel implements PropertyChangeListener {
      *  HTML label, so the text is never read as markup (it will come from an LLM in S11). */
     private final JTextArea lastEventArea = new JTextArea(3, 36);
     private final JButton backButton = new JButton("Back to Main Menu");
+    private final JButton transcriptButton = new JButton("View Transcript");
 
     public ResultView(ResultViewModel resultViewModel){
         setLayout(new BorderLayout());
@@ -57,6 +58,7 @@ public class ResultView extends JPanel implements PropertyChangeListener {
         centerPanel.add(content);
         add(centerPanel, BorderLayout.CENTER);
         JPanel buttonPanel = new JPanel(new FlowLayout());
+        buttonPanel.add(transcriptButton);
         buttonPanel.add(backButton);
         add(buttonPanel, BorderLayout.SOUTH);
         resultViewModel.addPropertyChangeListener(this);
@@ -81,6 +83,10 @@ public class ResultView extends JPanel implements PropertyChangeListener {
 
     public void addBackAction(Runnable action){
         backButton.addActionListener(e -> action.run());
+    }
+
+    public void addTranscriptAction(Runnable action) {
+        transcriptButton.addActionListener(e -> action.run());
     }
 
     public String getViewName(){

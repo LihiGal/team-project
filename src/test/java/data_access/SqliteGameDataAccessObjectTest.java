@@ -178,4 +178,25 @@ class SqliteGameDataAccessObjectTest {
         assertEquals(legacy.name(), saves.list("alice").get(0).name());
         assertNotNull(saves.list("alice").get(0).savedAt());
     }
+
+    @Test
+    void persistsFinishedRunTranscriptAndGrade() throws Exception {
+        var game = new GameState(7, new Player(80, 75, 90, 40), "residence");
+        game.apply(new Outcome.Builder().message("You studied at home.").source("study").build());
+        assertEquals(GameStatus.WON, game.startNextDay());
+
+        saves.save("alice", game);
+
+        var archived = saves.listFinishedRuns("alice");
+        assertEquals(1, archived.size());
+        assertEquals("WON", archived.get(0).status());
+        assertEquals("A", archived.get(0).gradeLetter());
+
+        var transcript = saves.readTranscript("alice", game.getRunId());
+        assertNotNull(transcript);
+        assertEquals("A", transcript.summary().gradeLetter());
+        assertEquals(1, transcript.daySummaries().size());
+        assertTrue(transcript.events().stream().anyMatch(event ->
+                event.message().equals("You studied at home.")));
+    }
 }

@@ -25,6 +25,7 @@ public final class Outcome {
     private final int timeBlocksUsed;
     private final String newLocationId;
     private final String message;
+    private final String source;
 
     private Outcome(Builder builder) {
         this.effects = builder.effects;
@@ -34,6 +35,7 @@ public final class Outcome {
         this.timeBlocksUsed = builder.timeBlocksUsed;
         this.newLocationId = builder.newLocationId;
         this.message = builder.message;
+        this.source = builder.source;
     }
 
     public StatEffects getEffects() {
@@ -67,6 +69,10 @@ public final class Outcome {
         return message;
     }
 
+    public String getSource() {
+        return source;
+    }
+
     public static class Builder {
         private StatEffects effects = StatEffects.NONE;
         private final List<String> itemsGained = new ArrayList<>();
@@ -75,6 +81,7 @@ public final class Outcome {
         private int timeBlocksUsed = 0;
         private String newLocationId = null;
         private String message = "";
+        private String source = "gameplay";
 
         public Builder effects(StatEffects effects) {
             this.effects = effects;
@@ -108,6 +115,11 @@ public final class Outcome {
 
         public Builder message(String message) {
             this.message = message;
+            return this;
+        }
+
+        public Builder source(String source) {
+            this.source = source;
             return this;
         }
 

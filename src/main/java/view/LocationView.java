@@ -61,6 +61,10 @@ public class LocationView extends JPanel implements PropertyChangeListener {
         actionPanel.add(talkPanel, 0);
     }
 
+    public void addPickupPanel(PickupPanel pickupPanel) {
+        actionPanel.add(pickupPanel, 0);
+    }
+
     /** Given by AppBuilder: what "Back to map" does. */
     public void addBackAction(Runnable action) {
         backButton.addActionListener(e -> action.run());

@@ -44,7 +44,7 @@ public class GameView extends JPanel {
         JButton saveButton = new JButton("Save Game");
         JButton loadButton = new JButton("Load Game");
         JLabel message = new JLabel(" ", SwingConstants.CENTER);
-        footer.add(message, BorderLayout.SOUTH);
+        footer.add(message, BorderLayout.EAST);
         saveButton.addActionListener(e -> controller.save());
         loadButton.addActionListener(e -> controller.load());
         actionPanel.add(saveButton);
@@ -70,6 +70,14 @@ public class GameView extends JPanel {
     public void addTalkPanel(TalkPanel talkPanel) {
         this.talkPanel = talkPanel;
         actionPanel.add(talkPanel, 0);
+    }
+
+    public void addInventory(InventoryPanel inventoryPanel) {
+        footer.add(inventoryPanel, BorderLayout.CENTER);
+    }
+
+    public void addPickupPanel(PickupPanel pickupPanel) {
+        footer.add(pickupPanel, BorderLayout.SOUTH);
     }
 
     public void addQuitGame(QuitGameController controller) {

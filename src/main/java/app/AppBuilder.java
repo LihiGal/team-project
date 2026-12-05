@@ -71,6 +71,24 @@ import view.ViewManager;
 import view.ResultView;
 import view.LocationView;
 import view.MapView;
+import view.InventoryPanel;
+import view.PickupPanel;
+import view.TranscriptView;
+import view.PastRunsDialog;
+import interface_adapter.item.InventoryViewModel;
+import interface_adapter.item.PickupViewModel;
+import interface_adapter.item.ItemController;
+import interface_adapter.item.ItemPresenter;
+import interface_adapter.transcript.TranscriptViewModel;
+import interface_adapter.transcript.PastRunsViewModel;
+import interface_adapter.transcript.ViewTranscriptController;
+import interface_adapter.transcript.ViewTranscriptPresenter;
+import data_access.JsonItemDataAccessObject;
+import use_case.collect_item.CollectItemInteractor;
+import use_case.use_item.UseItemInteractor;
+import use_case.use_item.UseItemInputBoundary;
+import use_case.TranscriptDataAccessInterface;
+import use_case.view_transcript.ViewTranscriptInteractor;
 import data_access.JsonLocationDataAccessObject;
 import interface_adapter.navigate.LocationViewModel;
 import interface_adapter.navigate.MapViewModel;
@@ -124,6 +142,11 @@ public class AppBuilder {
     private ResultViewModel resultViewModel;
     private ResultView resultView;
     private AutoSave autoSave;
+    private InventoryViewModel inventoryViewModel;
+    private PickupPanel pickupPanel;
+    private PickupPanel locationPickupPanel;
+    private InventoryPanel inventoryPanel;
+    private SaveGameDataAccessInterface saves;
 
     public AppBuilder(SqliteConnectionProvider connections) {
         userDataAccessObject = new SqliteUserDataAccessObject(connections);
@@ -317,6 +340,7 @@ public class AppBuilder {
 
     /** Requires addGameView() and addNewGameUseCase(). */
     public AppBuilder addPersistenceUseCases(SaveGameDataAccessInterface saves) {
+        this.saves = saves;
         this.autoSave = new AutoSave(saves, userSession::getCurrentUsername);
         PersistenceViewModel feedback = new PersistenceViewModel();
         PersistencePresenter presenter = new PersistencePresenter(
@@ -328,6 +352,32 @@ public class AppBuilder {
         new SavedGamesDialog(cardPanel, controller, feedback);
         titleView.addLoadGame(controller, feedback);
         gameView.addSaveGame(controller, feedback);
+        return this;
+    }
+
+    /** Adds the transcript screen and the archived past-runs browser. */
+    public AppBuilder addTranscriptUseCase() {
+        if (!(saves instanceof TranscriptDataAccessInterface transcriptDataAccess)) {
+            throw new IllegalStateException("Transcript persistence is required before Story 10 wiring");
+        }
+        TranscriptViewModel transcriptViewModel = new TranscriptViewModel();
+        PastRunsViewModel pastRunsViewModel = new PastRunsViewModel();
+        TranscriptView transcriptView = new TranscriptView(transcriptViewModel, hudViewModel);
+        cardPanel.add(transcriptView, transcriptView.getViewName());
+
+        ViewTranscriptPresenter presenter = new ViewTranscriptPresenter(
+                transcriptViewModel, pastRunsViewModel, viewManagerModel);
+        ViewTranscriptInteractor interactor = new ViewTranscriptInteractor(
+                gameStateDataAccessObject, transcriptDataAccess, presenter, userSession::getCurrentUsername);
+        ViewTranscriptController controller = new ViewTranscriptController(interactor);
+
+        transcriptView.addBackAction(() -> {
+            viewManagerModel.setState(titleView.getViewName());
+            viewManagerModel.firePropertyChanged();
+        });
+        resultView.addTranscriptAction(controller::viewCurrent);
+        titleView.addPastRunsAction(() -> new PastRunsDialog(
+                cardPanel, controller, pastRunsViewModel).open());
         return this;
     }
 
@@ -365,6 +415,39 @@ public class AppBuilder {
         NavigateInteractor interactor = new NavigateInteractor(gameStateDataAccessObject,
                 locationDataAccessObject, presenter, autoSave);
         mapView.setNavigateController(new NavigateController(interactor));
+        return this;
+    }
+
+    /** Adds the data-driven pickup and use-item flow without changing Story 7. */
+    public AppBuilder addItemUseCase() {
+        JsonItemDataAccessObject itemData = new JsonItemDataAccessObject("items.json");
+        inventoryViewModel = new InventoryViewModel();
+        PickupViewModel pickupViewModel = new PickupViewModel();
+        inventoryPanel = new InventoryPanel(inventoryViewModel, itemData);
+        gameView.addInventory(inventoryPanel);
+        pickupPanel = new PickupPanel(pickupViewModel, itemData);
+        gameView.addPickupPanel(pickupPanel);
+        if (locationView != null) {
+            locationPickupPanel = new PickupPanel(pickupViewModel, itemData);
+            locationView.addPickupPanel(locationPickupPanel);
+        }
+
+        ItemPresenter presenter = new ItemPresenter(inventoryViewModel, pickupViewModel, hudViewModel, resultViewModel,
+                viewManagerModel, gameView.getViewName());
+        CollectItemInteractor collect = new CollectItemInteractor(gameStateDataAccessObject,
+                itemData, locationDataAccessObject, presenter);
+        UseItemInputBoundary use = new UseItemInteractor(gameStateDataAccessObject, itemData, presenter);
+        ItemController controller = new ItemController(collect, use);
+        inventoryPanel.setController(controller);
+        pickupPanel.setController(controller);
+        if (locationPickupPanel != null) locationPickupPanel.setController(controller);
+
+        hudViewModel.addPropertyChangeListener(evt -> {
+            if (evt.getNewValue() instanceof HudState) {
+                collect.lookAround();
+            }
+        });
+        collect.lookAround();
         return this;
     }
 

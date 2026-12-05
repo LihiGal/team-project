@@ -1,6 +1,11 @@
 package entity;
 
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Everything about one game in progress. apply(Outcome) is the single place
@@ -21,6 +26,10 @@ public class GameState {
     private String currentLocationId;
     private GameStatus status;
     private int remainingTimeBlocks;
+    private final Inventory inventory;
+    private final Set<String> pickedUpToday;
+    private final List<EventRecord> eventLog;
+    private final List<DaySummary> daySummaries;
 
     public GameState(int day, Player player, String currentLocationId) {
         this(UUID.randomUUID(), day, player, currentLocationId, GameStatus.IN_PROGRESS);
@@ -31,12 +40,30 @@ public class GameState {
     }
 
     public GameState(UUID runId, int day, Player player, String currentLocationId, GameStatus status, int remainingTimeBlocks) {
+        this(runId, day, player, currentLocationId, status, remainingTimeBlocks,
+                new Inventory(), new HashSet<String>(), new ArrayList<EventRecord>(),
+                new ArrayList<DaySummary>());
+    }
+
+    public GameState(UUID runId, int day, Player player, String currentLocationId, GameStatus status,
+                     int remainingTimeBlocks, Inventory inventory, Set<String> pickedUpToday) {
+        this(runId, day, player, currentLocationId, status, remainingTimeBlocks, inventory,
+                pickedUpToday, new ArrayList<EventRecord>(), new ArrayList<DaySummary>());
+    }
+
+    public GameState(UUID runId, int day, Player player, String currentLocationId, GameStatus status,
+                     int remainingTimeBlocks, Inventory inventory, Set<String> pickedUpToday,
+                     List<EventRecord> eventLog, List<DaySummary> daySummaries) {
         this.runId = runId;
         this.day = day;
         this.player = player;
         this.currentLocationId = currentLocationId;
         this.status = status;
         this.remainingTimeBlocks = remainingTimeBlocks;
+        this.inventory = inventory == null ? new Inventory() : inventory;
+        this.pickedUpToday = pickedUpToday == null ? new HashSet<String>() : new HashSet<>(pickedUpToday);
+        this.eventLog = eventLog == null ? new ArrayList<EventRecord>() : new ArrayList<>(eventLog);
+        this.daySummaries = daySummaries == null ? new ArrayList<DaySummary>() : new ArrayList<>(daySummaries);
     }
 
     /** A new game: Day 1, starting stats, at the Residence. */
@@ -54,6 +81,11 @@ public class GameState {
             return status;
         }
         player.applyEffects(outcome.getEffects());
+        eventLog.add(new EventRecord(day, outcome.getSource(), outcome.getMessage(), outcome.getEffects()));
+        inventory.addAll(outcome.getItemsGained());
+        for (String itemId : outcome.getItemsLost()) {
+            inventory.remove(itemId);
+        }
         if (outcome.getNewLocationId() != null) {
             currentLocationId = outcome.getNewLocationId();
         }
@@ -79,6 +111,9 @@ public class GameState {
         }
 
         player.applyEffects(new StatEffects(20, 0, 0 , 0));
+        recordDaySummary();
+        eventLog.add(new EventRecord(day, "end_day", "You ended the day and recovered 20 Energy.",
+                new StatEffects(20, 0, 0, 0)));
 
         if (day >= TOTAL_DAYS){
             if (player.getAcademicSurvival() >= 60){
@@ -92,6 +127,7 @@ public class GameState {
         day++;
         remainingTimeBlocks = TIME_BLOCK_PER_DAY;
         currentLocationId = START_LOCATION_ID;
+        pickedUpToday.clear();
 
         return status;
       }
@@ -117,6 +153,30 @@ public class GameState {
     }
 
     public int getRemainingTimeBlocks(){return remainingTimeBlocks;}
+
+    public Inventory getInventory() { return inventory; }
+
+    public Set<String> getPickedUpToday() {
+        return java.util.Collections.unmodifiableSet(pickedUpToday);
+    }
+
+    public void markPickedUpToday(String itemId) { pickedUpToday.add(itemId); }
+
+    public List<EventRecord> getEventLog() {
+        return Collections.unmodifiableList(eventLog);
+    }
+
+    public List<DaySummary> getDaySummaries() {
+        return Collections.unmodifiableList(daySummaries);
+    }
+
+    private void recordDaySummary() {
+        for (DaySummary summary : daySummaries) {
+            if (summary.day() == day) return;
+        }
+        daySummaries.add(new DaySummary(day, "–", player.getEnergy(), player.getSanity(),
+                player.getAcademicSurvival(), player.getMoney()));
+    }
 
     /** Energy it costs to walk to another building today. Story 9 scales this by the weather. */
     public int travelEnergyCost() {

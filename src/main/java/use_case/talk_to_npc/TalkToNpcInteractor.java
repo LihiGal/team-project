@@ -168,6 +168,14 @@ public class TalkToNpcInteractor implements TalkToNpcInputBoundary {
             return;
         }
 
+        // Do not consume the conversation's time block or claim a reward that
+        // cannot fit. Item capacity is enforced here before applying the full
+        // outcome, so a full inventory never silently loses an NPC reward.
+        if (!gameState.getInventory().canAddAll(option.getOutcome().getItemsGained())) {
+            presenter.prepareFailView("Your inventory is full. Make room before accepting that item.");
+            return;
+        }
+
         // This is where the game actually changes.
         int previousDay = gameState.getDay();
         GameStatus status = gameState.apply(option.getOutcome());
