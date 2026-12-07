@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Walking between campus buildings (Use Case 1).
+ * Walking between campus buildings (Story 5).
  *
  * A walk costs {@link GameState#travelEnergyCost()} Energy (more in bad
  * weather) and is refused, at no cost, when the building is closed today
