@@ -1,14 +1,39 @@
-# UofTears: Survive the Semester
+<h1 align="center">UofTears: Survive the Semester</h1>
 
-*README v1. Earlier versions are archived in [docs/readme-versions/](docs/readme-versions/).*
+<p align="center">
+  <em>One week at the University of Toronto. Four stats. Real Toronto weather.<br>
+  Get to the end of Day 7 with your grades, and your sanity, intact.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/game.png" alt="The game screen: your stats, a note from your don, the campus map, your inventory" width="860">
+</p>
+
+<p align="center">
+  <a href="#team-information">Team</a> ·
+  <a href="#project-description">Description</a> ·
+  <a href="#user-stories">User stories</a> ·
+  <a href="#use-cases">Use cases</a> ·
+  <a href="#minimal-viable-product-mvp">MVP</a> ·
+  <a href="#entities">Entities</a> ·
+  <a href="#api-usage">APIs</a> ·
+  <a href="#design-diagrams">Diagrams</a> ·
+  <a href="#how-to-run">How to run</a> ·
+  <a href="#notes">Notes</a>
+</p>
+
+---
 
 ## Team Information
 
 ### Team Members
-- Zixi – Environment & Navigation
-- Lihi – Inventory, Persistence & Transcript
-- Abdul – NPC Interactions, Combat & LLM
-- Fion – Accounts, Game Rules & Challenges
+
+| Member | GitHub | Looks after | User stories |
+|---|---|---|---|
+| **Zixi** | [lingzixi101-maker](https://github.com/lingzixi101-maker) | The campus, getting around it, and the weather | 2, 5, 9 |
+| **Lihi** | [LihiGal](https://github.com/LihiGal) | Items, saving and loading, the transcript | 3, 6, 10 |
+| **Abdul** | [A-Fatir](https://github.com/A-Fatir) | Characters, conversations and the LLM, the midterm | 4, 7, 11, 13, 14, 15, 16 |
+| **Fion** | [yanenli](https://github.com/yanenli) | Accounts, the rules of the week, the Robarts race | 1, 8, 12 |
 
 ---
 
@@ -16,894 +41,937 @@
 
 ### Domain
 
-**Games / Simulation (survival adventure with mini-games).**
+**A single-player survival game with mini-games, built in Java Swing.**
 
-UofTears is a Java Swing game in which you play a University of Toronto student trying to survive one chaotic week. You manage four stats: **Energy**, **Money**, **Sanity** and **Academic Survival**. Each day begins with the **real Toronto weather**, which decides which buildings are open, how costly walking is, and how hard every challenge is. The player **navigates** a small campus map (Residence, Robarts, Bahen, Food Trucks, Exam Hall), **collects and uses items**, **talks to NPCs** whose replies are written by an **LLM**, and plays **challenges** such as a reaction race for a Robarts seat. Games, event logs and day-by-day transcripts are stored in a **local SQLite database**, so players can resume a game and review past runs.
+You are a first-year student at the University of Toronto with one job: get through the week. You have **Energy**, **Sanity**, **Academic Survival** and **Money**. Every day you decide where to walk, who to talk to and which challenge to take on, and every one of those choices moves your stats up or down.
 
-*Noun/verb analysis (→ entities):* player, stats, day, time block, weather, location, item, inventory, buff, NPC, dialogue, challenge, outcome, game state, transcript, run, account. Verbs: start day, travel, pick up, buy, use, talk, choose, fight, play, unlock, save, load, review.
+Two things make it UofTears and not a generic stat game:
 
-### Core Game Rules
+- **The weather is real.** Each game starts by fetching the actual 7-day Toronto forecast. Rain and snow make every walk cost more and every challenge harder, and on the worst days the Food Trucks do not open at all.
+- **The characters talk back.** The Shawarma Lady and the Stressed TA answer in their own voice, written on the spot by an LLM that knows the weather and how you are doing. What your choice *does* is always decided by the game, never by the LLM.
 
-These are the rules of the finished game. The roadmap below introduces them gradually, so early builds only implement the rules their stories need.
+Your game is saved in a local database, so you can stop and pick it up later, and every finished week is kept with a day-by-day transcript and a letter grade.
 
-- 7 days; each day has **3 time blocks**, and each NPC conversation or challenge uses one. When blocks run out the day ends (sleep: Energy +20).
-- Starting stats: Energy 100, Sanity 100, Academic Survival 50, Money $50. Stats are clamped to 0–100 (Money ≥ 0).
-- **Lose** if Energy, Sanity or Academic Survival reaches 0. **Win** by finishing Day 7 with Academic Survival ≥ 60.
-- **Weather** gives a Difficulty multiplier on challenges, an energy-loss multiplier, and closures:
+#### How a week works
 
-| Weather | Difficulty | Energy-loss multiplier | Effect on map |
+```mermaid
+flowchart LR
+    A["Morning<br/>Today's real weather<br/>sets the rules"] --> B["Walk to a building<br/>costs Energy"]
+    B --> C["Do something there<br/>talk, race, sit the midterm<br/>uses 1 of 3 time blocks"]
+    C --> D{"Time blocks<br/>left?"}
+    D -- yes --> B
+    D -- no --> E["Sleep at Residence<br/>Energy +20"]
+    E --> F{"Was that<br/>Day 7?"}
+    F -- no --> A
+    F -- yes --> G{"Academic Survival<br/>60 or more?"}
+    G -- yes --> W["You survived<br/>the semester"]
+    G -- no --> L["Game over"]
+```
+
+If Energy, Sanity or Academic Survival ever reaches **0**, the week ends on the spot.
+
+#### A look at the game
+
+| | |
+|:---:|:---:|
+| <img src="docs/images/intro.png" alt="The intro" width="420"><br>**Before Day 1**, Sam, your residence don, explains the week | <img src="docs/images/dialogue-llm.png" alt="A conversation" width="420"><br>**Talk to people.** This reply was written by the LLM |
+| <img src="docs/images/race.png" alt="The Robarts race" width="420"><br>**Race for a seat at Robarts.** Click the moment it turns green | <img src="docs/images/midterm.png" alt="The midterm" width="420"><br>**The Midterm from Hell.** Memorise eight words before they vanish |
+| <img src="docs/images/location.png" alt="A building" width="420"><br>**Every building** has its own things to do and to pick up | <img src="docs/images/result.png" alt="The win screen" width="420"><br>**Make it to the end** and your don has the last word |
+
+#### The rules at a glance
+
+| | Starts at | You lose if it hits | What it is for |
 |---|---|---|---|
-| Clear | 0.9 | 1.0 | All open |
-| Cloudy | 1.0 | 1.0 | All open |
-| Rain | 1.15 | 1.2 | All open |
-| Snow | 1.3 | 1.5 | Food Trucks closed |
-| Extreme temp (< -15 °C or > 30 °C) | 1.3 | 1.5 | Food Trucks closed |
+| **Energy** | 100 | 0 | Walking costs it. Sleep, coffee and food bring it back. |
+| **Sanity** | 100 | 0 | Bad conversations and bad races cost it. |
+| **Academic Survival** | 50 | 0 | The one that wins the week: **60 or more after Day 7**. |
+| **Money** | $50 | (cannot go below 0) | Buys shawarma. |
 
-| Location | What's there | Access rule |
+<table>
+<tr><td valign="top">
+
+**The weather**
+
+| Today is | Challenges are | A walk costs |
 |---|---|---|
-| Residence | Free Coffee pickup | Always open |
-| Robarts Library | Study-spot race; Earplugs pickup | Always open |
-| Bahen Centre | Stressed TA (NPC); Cheat Sheet pickup (for the midterm) | Days 1–6 |
-| Food Trucks | Shawarma Lady (NPC); item shop | Closed in Snow / Extreme temp |
-| Exam Centre | Midterm from Hell (memory challenge) | Only Days 3 and 6 |
+| Clear | a little easier | 5 Energy |
+| Cloudy | normal | 5 Energy |
+| Rain | harder | 6 Energy |
+| Snow | much harder | 8 Energy |
+| Below −15 °C or above 30 °C | much harder | 8 Energy |
 
-- Walking costs **5 Energy × weather multiplier**.
-- **Buffs:** items can lower difficulty for one challenge type (Earplugs: race −0.2). Effective difficulty = weather difficulty + active buffs (min 0.5); a buff is consumed when used.
+Snow and extreme temperatures also **close the Food Trucks**.
 
----
+</td><td valign="top">
 
-## Roadmap
+**The campus**
 
-We build the game in **three phases of four user stories**. Each member owns exactly one story per phase, so all four of us always work in parallel. Every story is deliberately tiny: ship the thinnest version that works from the screen down to the data layer, and enrich it later.
+| Building | What is there | Open |
+|---|---|---|
+| Residence | Coffee to pick up; where you sleep | Always |
+| Robarts Library | The race for a seat; Earplugs | Always |
+| Bahen Centre | The Stressed TA; a Cheat Sheet | Days 1 to 6 |
+| Food Trucks | The Shawarma Lady | Not in snow or extreme temperatures |
+| Exam Centre | The Midterm from Hell | Days 3 and 6 only |
 
-| Phase | Theme | Stories | What you can do at the end of the phase |
-|---|---|---|---|
-| **1** | Fundamentals: a game exists | 1–4 | Sign up, log in, start a new game, see your stats on Day 1, have one conversation that changes your stats, save, load, log out. |
-| **2** | Core loop: a world with rules | 5–8 | Walk between the five buildings, pick up and use an item, talk to whoever is at your building, end days, and win or lose the week. |
-| **3** | Features: what makes it UofTears | 9–12 | Real weather every day, LLM-voiced characters, the Robarts reaction race, and a transcript with past runs. |
-| **4** | Extras: picked from the backlog | 13–16 | Sit a memory midterm at the Exam Centre on Days 3 and 6. See yourself and the people you talk to, hear what the week is about from your don before Day 1, and get a note from them every morning. |
+</td></tr>
+</table>
 
-| Story | Phase | Owner | Title |
-|---|---|---|---|
-| 1 | 1 | Member 4 | Sign up, log in and log out |
-| 2 | 1 | Member 1 | Start a new game and see my stats |
-| 3 | 1 | Member 2 | Save and load my game |
-| 4 | 1 | Member 3 | Have my first conversation |
-| 5 | 2 | Member 1 | Move around campus |
-| 6 | 2 | Member 2 | Pick up and use an item |
-| 7 | 2 | Member 3 | Talk to whoever is here |
-| 8 | 2 | Member 4 | Survive a week (end the day, win or lose) |
-| 9 | 3 | Member 1 | See the real weather |
-| 10 | 3 | Member 2 | Review a transcript and past runs |
-| 11 | 3 | Member 3 | Hear characters in their own voice (LLM) |
-| 12 | 3 | Member 4 | Race for a Robarts seat |
-| 13 | 4 | Member 3 | Sit the Midterm from Hell |
-| 14 | 4 | Member 3 | See who I am and who I am talking to |
-| 15 | 4 | Member 3 | Hear what the week is about before it starts |
-| 16 | 4 | Member 3 | Get a note from my don every morning |
+| Item | Where you get it | What it does |
+|---|---|---|
+| Coffee | Residence | Energy +20, Sanity −5 |
+| Protein Bar | A gift from the Stressed TA, if you ask how they are | Energy +10 |
+| Earplugs | Robarts Library | Your next race for a seat is easier |
+| Cheat Sheet | Bahen Centre | Two of the midterm's words stay on screen. It is confiscated afterwards. |
 
-### How we work through the roadmap
+You can carry five items, and each one can be picked up once a day.
 
-- **One story = one feature branch = one Pull Request** (split into several PRs if it gets big). Review rotation: M1 reviews M2, M2 reviews M3, M3 reviews M4, M4 reviews M1.
-- **Phase 0 (one meeting, before any code):** agree the entity APIs (`GameState.apply(Outcome)`, `GameStatus`), the DAO interfaces, `RandomProvider`, base ViewModel classes, the JSON content shapes, the first database schema, branch names and the PR template. Write the result into this README.
-- **Story 2 merges first.** It contains the skeleton (entities, view manager, `AppBuilder`, `Main`). Until it lands, everyone codes against fakes and in-memory DAOs.
-- **A phase is done only when all four stories are merged** and the phase's demo script (below) runs end to end. We demo it to each other before starting the next phase.
-- A member who finishes early reviews PRs and writes tests. They start a next-phase story only once its dependencies are merged.
+#### Everyone has a face
 
-### Dependency map
+Nobody in the game is a picture file: every face is drawn by the program. Yours changes with how the week is going, so you can tell at a glance when something is running low.
 
-```
-Phase 1:  1 (login) ─────────────┐
-          2 (new game, skeleton) ┼─→ 3 (save/load) needs 2 and 1
-                                 └─→ 4 (first talk) needs 2
-
-Phase 2:  5 (travel) needs 2          6 (items) needs 2, 3, 5
-          7 (NPC at location) needs 4, 5      8 (week) needs 2, 3
-
-Phase 3:  9 (weather) needs 2, 3, 5, 8     10 (transcript) needs 3, 8
-          11 (LLM) needs 7 (and 9 for weather context)
-          12 (Robarts race) needs 5, 6, 8 (and 9 for difficulty)
-
-Phase 4:  13 (midterm) needs 5, 6, 8 and 9
-```
+<p align="center">
+  <img src="docs/images/faces.png" alt="The player in five moods, and the three characters" width="700">
+</p>
 
 ---
 
 ## User Stories
 
-### Phase 1: Fundamentals
+Sixteen stories in four phases. In the first three phases each of us owned one story per phase, so all four of us were always building in parallel. The **MVP is the end of Phase 3** (Stories 1 to 12).
 
-*Goal: a player can get into the app, start a game, see something on screen, do one thing, and not lose it.*
+| Phase | What the player can do at the end of it | Stories |
+|---|---|---|
+| **1. A game exists** | Sign up, log in, start a game, see their stats, have one conversation, save and load | 1 to 4 |
+| **2. A world with rules** | Walk around campus, pick up and use items, talk to whoever is there, and win or lose a week | 5 to 8 |
+| **3. What makes it UofTears** | Play in real weather, hear characters in their own voice, race for a seat, read a transcript | 9 to 12 |
+| **4. Extras** | Sit the midterm, see faces, get an intro and a daily note from their don | 13 to 16 |
 
-#### Story 1: Sign up, log in and log out (Member 4)
+### Phase 1: A game exists
+
+#### User Story 1: Sign up, log in and log out (Fion)
 **As a player, I want to sign up, log in and log out, so that the game knows who I am.**
 
-- **Done when:** a new username and password creates an account; a duplicate username and a wrong password are rejected with a message; Log out returns to the login screen; accounts survive restarting the app.
-- **Builds:** `User` entity; sign-up, log-in and log-out use cases; `LoginView`, `SignupView`, a bare `TitleView` (New Game, Load Game, Log out); salted password hashes.
-- **Depends on:** nothing. Starts with an in-memory user DAO and switches to SQLite once Story 3's connection provider has merged.
+*Done when:* a new username and password makes an account; a username that is taken or a wrong password is refused with a message; logging out goes back to the login screen; accounts are still there after the game is closed and opened again.
 
-#### Story 2: Start a new game and see my stats (Member 1)
-**As a player, I want to start a new game and see my four stats and the current day, so that I know where I stand at the start of the week.**
+#### User Story 2: Start a new game and see my stats (Zixi)
+**As a player, I want to start a new game and see my four stats and the day, so that I know where I stand at the start of the week.**
 
-- **Done when:** New Game opens a game screen showing Day 1 of 7 and Energy 100, Sanity 100, Academic Survival 50, Money $50; stats never leave their 0–100 range (Money never below 0).
-- **Builds (the skeleton PR, merged first):** `Player`, `StatEffects`, `Outcome`, `GameState`, `GameStatus`; `ViewManager`, `AppBuilder`, `Main`; `StatsPanel`; the start-new-game use case.
-- **Depends on:** nothing.
+*Done when:* New Game opens the game on Day 1 of 7 with Energy 100, Sanity 100, Academic Survival 50 and $50; the stats never go below 0 or above 100.
 
-#### Story 3: Save and load my game (Member 2)
-**As a player, I want to save my game and load it again later, so that I don't lose my progress when I close the app.**
+#### User Story 3: Save and load my game (Lihi)
+**As a player, I want to save my game and load it again later, so that I do not lose my progress when I close the game.**
 
-- **Done when:** Save writes the day and the four stats to the local database under my account; Load restores them exactly; saving twice overwrites instead of duplicating; Load with no save shows a friendly message; the database file is created automatically on first run.
-- **Builds:** `SqliteConnectionProvider`, `SchemaInitializer`, `SqliteGameDataAccessObject` (`users`, `runs`, `game_saves` tables); save and load use cases; Save and Load buttons.
-- **Depends on:** Story 2 for the entities (use a fake until it merges); Story 1 for the username (use a fixed test username until then).
+*Done when:* Save stores my game under my account, with a name if I give it one; Load shows my saved games and brings back the one I pick exactly as it was; saving the same game again updates it and does not make a copy; I can delete a save; with nothing saved I am told so.
 
-#### Story 4: Have my first conversation (Member 3)
-**As a player, I want to talk to a character and pick one of two responses, so that my choices change my stats.**
+#### User Story 4: Have my first conversation (Abdul)
+**As a player, I want to talk to a character and choose how to respond, so that my choices change my stats.**
 
-- **Done when:** a Talk button on the game screen opens a short scripted conversation with the Shawarma Lady (a greeting and two response options); choosing one applies a stat change and the stats panel updates; the conversation text comes from `dialogues.json`.
-- **Builds:** `NPC`, `DialogueNode`, `DialogueOption`; `JsonDialogueDataAccessObject`; the talk use case; `DialogueView`. No locations, time blocks or LLM yet.
-- **Depends on:** Story 2 (`Outcome` and `GameState.apply`). This story sets the pattern every later action follows: build an `Outcome`, apply it, refresh the view.
+*Done when:* I can start a conversation, read what the character says and pick a response; my stats change because of what I picked, and I can see that they did.
 
-**Phase 1 demo:** sign up → log in → New Game → see Day 1 stats → talk to the Shawarma Lady and watch a stat change → Save → quit → log in → Load → same stats → Log out.
+### Phase 2: A world with rules
 
-### Phase 2: Core loop
+#### User Story 5: Move around campus (Zixi)
+**As a player, I want to choose which building to walk to, so that I can decide where to spend my day.**
 
-*Goal: the game has a world, a clock and an ending. A full week can be played with only walking, items and talking.*
+*Done when:* a map shows the five buildings and where I am; walking to one moves me there and costs Energy; I cannot walk without enough Energy; a building that is closed today is greyed out, tells me why when I click it, and costs nothing.
 
-#### Story 5: Move around campus (Member 1)
-**As a player, I want to choose which campus building to go to, so that I can see where I am and spend energy to get around.**
+#### User Story 6: Pick up and use an item (Lihi)
+**As a player, I want to pick up an item where I am standing and use it later, so that I can recover when I need to.**
 
-- **Done when:** a map shows the five buildings; selecting one moves me there, costs 5 Energy and shows my current location; a new game starts at Residence; I cannot travel without enough Energy; a closed building (Bahen on Day 7, Exam Hall outside Days 3 and 6) is greyed out on the map, shows the reason when clicked, and costs nothing.
-- **Builds:** `Location`; `locations.json` and its DAO; the navigate use case; `MapView`, `LocationView`.
-- **Depends on:** Story 2. Opening days are tested against a fixed day until Story 8 makes days advance.
+*Done when:* a building's item can be picked up once a day and goes into my inventory of up to five; using it applies its effect and it is gone; a full inventory is refused with a message; my inventory is saved with my game.
 
-#### Story 6: Pick up and use an item (Member 2)
-**As a player, I want to pick up a free item where I'm standing and use it later, so that I can recover my stats when I need to.**
+#### User Story 7: Talk to whoever is here (Abdul)
+**As a player, I want to talk to the character at the building I am in, so that exploring the map leads to different conversations.**
 
-- **Done when:** the Residence offers a free Coffee; picking it up puts it in an inventory panel (maximum 5 items); Use applies its effect (Coffee: Energy +20, Sanity −5) and removes it; a full inventory or an already-taken pickup shows a message and changes nothing; saves also store the inventory.
-- **Builds:** `Item`, `Inventory`; `items.json` and its DAO; collect and use use cases; `InventoryPanel`; the `inventory_items` table.
-- **Depends on:** Story 2; Story 5 for locations (use a fake location until it merges); Story 3 for saving.
+*Done when:* the Shawarma Lady is at the Food Trucks and the Stressed TA is at Bahen, each with a conversation that branches; I can only talk where somebody is; a conversation uses one time block; at least one response gives me an item.
 
-#### Story 7: Talk to whoever is here (Member 3)
-**As a player, I want to talk to the character who is at my current building, so that exploring the map leads to different conversations.**
+#### User Story 8: Survive a week (Fion)
+**As a player, I want to end my day and start the next, and to win or lose at the end of the week, so that the game has stakes and a finish line.**
 
-- **Done when:** the Shawarma Lady is at the Food Trucks and the Stressed TA at Bahen, each with a small branching scripted conversation; the Talk button appears only where someone is; each conversation uses one time block and is refused when none are left; at least one response gives the player an item.
-- **Builds:** characters placed through `Location.npcIds`, multi-node dialogue trees, `start(npcId)` and `choose(optionId)` in the talk use case, the Talk button in `LocationView`.
-- **Depends on:** Story 4; Story 5 for locations; Story 6 for the item reward; Story 8 for time blocks (`Outcome.timeBlocksUsed` is already in the contract, so this can be built before it merges).
+*Done when:* each day has three time blocks; when they run out, or when I choose to end the day, I sleep, get Energy back and wake up at Residence on the next day; after Day 7 I win with Academic Survival of 60 or more and lose otherwise; a stat at 0 loses at once; the game saves itself at the end of every day.
 
-#### Story 8: Survive a week (Member 4)
-**As a player, I want to end my day and move on to the next, and to win or lose at the end of the week, so that the game has stakes and a finish line.**
+### Phase 3: What makes it UofTears
 
-- **Done when:** each day has 3 time blocks shown on screen; talking uses one; when they run out, or I click End Day, the day ends (sleep: Energy +20), the day number goes up, blocks reset, I return to Residence and pickups reset; after Day 7, Academic Survival ≥ 60 shows a win screen, otherwise a lose screen; any of Energy, Sanity or Academic Survival reaching 0 loses immediately; the game autosaves at the end of each day.
-- **Builds:** `GameState.startNextDay`, `GameStatus` transitions, the end-day use case, `ResultView`, the End Day button, an autosave hook.
-- **Depends on:** Story 2; Story 3 for autosave.
+#### User Story 9: See the real weather (Zixi)
+**As a player, I want each day to have the real Toronto weather, so that rain and snow make my week harder.**
 
-**Phase 2 demo:** log in → New Game → walk Residence → Bahen → Food Trucks → pick up Coffee and use it → talk to the NPC at each stop → end the day → play through to a win or loss screen.
+*Done when:* a new game gets the real 7-day forecast; each day shows its weather and temperature; walking costs more in bad weather and the Food Trucks close in the worst of it; with no internet the game makes weather up and says that it did; a loaded game has the same forecast it was saved with.
 
-### Phase 3: Features
+#### User Story 10: Review a transcript and past runs (Lihi)
+**As a player, I want a day-by-day transcript and a letter grade when my week ends, and a list of my past weeks, so that I can see how I did.**
 
-*Goal: the things that make this UofTears and not a generic stat game.*
+*Done when:* everything that happens is recorded; the end of a game opens a table of each day's weather, stats and events with a letter grade; finished weeks are kept; the main menu lists my past runs and opens the transcript of any of them.
 
-#### Story 9: See the real weather (Member 1)
-**As a player, I want each day to start with the real Toronto weather, so that rain and snow make my week harder.**
+#### User Story 11: Hear characters in their own voice (Abdul)
+**As a player, I want characters to reply in their own voice and react to the weather and to how I am doing, so that conversations feel alive.**
 
-- **Done when:** a new game fetches the 7-day forecast from Open-Meteo and stores it in the save; each day shows its weather and temperature; walking costs scale with the weather; the Food Trucks close in snow and extreme temperatures; if the API fails the game uses seeded fallback weather and tells the player; loading a game restores the same forecast.
-- **Builds:** `Weather`, `WeatherCondition`; `WeatherDataAccessInterface` with the Open-Meteo and fallback implementations; the day banner; `GameState.effectiveDifficulty(kind)`; `forecast_json` in saves.
-- **Depends on:** Stories 2, 3, 5 and 8.
+*Done when:* a character's reply is written for that moment, in character, and can mention the weather and my state; what my response does to my stats is the same whoever wrote the words; if the reply is not ready in about four seconds, or cannot be written at all, I get the scripted line and the game never freezes.
 
-#### Story 10: Review a transcript and past runs (Member 2)
-**As a player, I want a day-by-day transcript and a letter grade when my run ends, plus a list of my past runs, so that I can see how my week went.**
+#### User Story 12: Race for a Robarts seat (Fion)
+**As a player, I want to play a quick reaction game at Robarts, so that my skill decides whether my Academic Survival improves.**
 
-- **Done when:** every applied outcome is logged and every day's end-of-day stats are recorded; the result screen opens a transcript table (day, weather, stats, what happened) with a letter grade based on Academic Survival; finished runs are archived; the title screen has a Past Runs list that opens any run's transcript.
-- **Builds:** `EventRecord`, `DaySummary`, `RunSummary`; `event_log` and `day_summaries` tables; the view-transcript use case; `TranscriptView`; the Past Runs list.
-- **Depends on:** Stories 3 and 8. The weather column shows the day's real weather (a dash for a game saved before Story 9).
-
-#### Story 11: Hear characters in their own voice (Member 3)
-**As a player, I want characters to reply in their own voice and react to the weather and my stats, so that conversations feel alive.**
-
-- **Done when:** NPC replies (at most 40 words) are written by an LLM from the character's persona, today's weather, a short stats summary and the option I chose; outcomes still come only from the dialogue tree; with no key, no network, a timeout of about 4 seconds or an invalid response, the scripted line is used and the game never freezes; a typing indicator shows while waiting; keys come from an environment variable or a git-ignored `.env`.
-- **Builds:** `NpcDialogueGeneratorInterface` with LLM, scripted and fallback implementations; a background worker and typing indicator in `DialogueView`; a manual test class for the real API.
-- **Depends on:** Story 7; Story 9 for the weather context (until then the context says "unknown").
-
-#### Story 12: Race for a Robarts seat (Member 4)
-**As a player, I want to play a quick reaction game at Robarts, so that my skill decides whether my academic survival improves.**
-
-- **Done when:** Robarts has a Play button; "Scanning for seats…" shows for a random 1–4 seconds and then a button turns green; clicking measures reaction time against thresholds divided by the effective difficulty (Great ≤ 300 ms, OK ≤ 500 ms); Great: Academic +10, Sanity +5; OK: Academic +5; a miss or early click: Sanity −10, Energy −10 (weather-scaled); it uses one time block; Earplugs (picked up at Robarts) lower the race difficulty by 0.2 for one race.
-- **Builds:** `StudySpotInteractor`, `StudySpotView` (the view times the click, the interactor judges it); `Buff`, `consumeBuffs(kind)`; the Earplugs item as data.
-- **Depends on:** Stories 5, 6 and 8; Story 9 for weather difficulty (the multiplier is 1.0 until then).
-
-**Phase 3 demo:** log in → New Game → see today's real weather → travel to the Food Trucks → LLM-voiced conversation (and the scripted fallback with the network off) → race at Robarts with Earplugs → finish the week → read the transcript → find the run under Past Runs.
+*Done when:* Robarts has a race; after a random wait of one to four seconds a button turns green and my click is timed; a fast click is Great (Academic +10, Sanity +5), a slower one is OK (Academic +5), and a slow or early one is a Miss (Sanity −10, Energy −10); bad weather makes the limits tighter; Earplugs make one race easier; a race uses one time block.
 
 ### Phase 4: Extras
 
-*Goal: stories picked from the backlog once the first three phases are in. Phase 4 does not have to be four stories.*
-
-#### Story 13: Sit the Midterm from Hell (Member 3)
+#### User Story 13: Sit the Midterm from Hell (Abdul)
 **As a player, I want to sit a memory midterm at the Exam Centre, so that how well I remember decides whether my Academic Survival goes up or down.**
 
-- **Done when:** the Exam Centre (open only on Days 3 and 6) has a "Sit the midterm" button; 8 random words show for 15 seconds divided by the effective difficulty (about 17 s on a clear day, 12 s in snow) and then disappear; I type back as many as I can, in any order and any letter case, and submit; 7–8 right: Academic +15, Sanity +5; 4–6 right: Academic +5; 3 or fewer: Academic −10, Sanity −10; it uses one time block and can be sat once per exam day; there is no way to leave once the words are showing; a Cheat Sheet (picked up at Bahen) is used up and keeps 2 of the words on screen while I answer.
-- **Builds:** `Midterm`; `MidtermInteractor` with `start()` and `submit(...)`; `MidtermView` (the view runs the countdown, the interactor judges, the same split as Story 12); the word list in `midterm_words.json`; the day the midterm was sat, saved with the game.
-- **Depends on:** Stories 5, 6 and 8; Story 9 for `effectiveDifficulty`. It does not need Story 12.
+*Done when:* on Days 3 and 6 the Exam Centre has a midterm; eight words show for about fifteen seconds (less in bad weather) and then disappear; I type back as many as I can in any order; seven or eight right is Academic +15 and Sanity +5, four to six is Academic +5, fewer is Academic −10 and Sanity −10; a Cheat Sheet keeps two words on screen and is taken away afterwards; there is one midterm per exam day.
 
-#### Story 14: See who I am and who I am talking to (Member 3)
+#### User Story 14: See who I am and who I am talking to (Abdul)
 **As a player, I want to see my own character and the people I talk to, so that the game feels like it is about people and not about four numbers.**
 
-- **Done when:** my character's face is next to my stats on every in-game screen, and its expression follows how I am doing (worn out when Energy is low, frazzled when Sanity is low, worried when Academic Survival is low, cheerful when all is well) with one short thought in my own voice under the day; on the conversation screen the character I am talking to has a face, and what they say is in a speech bubble next to it; the Shawarma Lady and the Stressed TA each have their own look, and a character without one still gets a face.
-- **Builds:** `Portrait` (a face drawn in code, so there are no image files), `PortraitLook`, `Portraits` (who looks like what), `SpeechBubble`, `SpeakerPanel` (a face with its bubble); `Mood` and the thought, worked out from the stats in `HudState`.
-- **Depends on:** Stories 2 and 4; the theme from the clean-up PR.
+*Done when:* my face is next to my stats on every screen and its expression follows how I am doing, with one short thought in my own voice; the character I am talking to has a face and what they say is in a speech bubble; a character added later still gets a face.
 
-#### Story 15: Hear what the week is about before it starts (Member 3)
+#### User Story 15: Hear what the week is about before it starts (Abdul)
 **As a new player, I want someone to tell me what the game is about before Day 1, so that I know what my stats mean and what I am trying to do.**
 
-- **Done when:** New Game opens an intro in which Sam, my residence don, explains the week in a few short pages (the premise, the four stats and what happens at 0, days and time blocks, the weather, how to win), calling me by my username; I can go forward and back, or skip it; the last page starts the game; the main menu has **How to play**, which opens the same pages and comes back to the menu.
-- **Builds:** `IntroPage`; `intro.json` and its DAO; the `view_intro` use case; `IntroView`.
-- **Depends on:** Story 14 for the don's face and the speech bubble; Stories 1 and 2.
+*Done when:* New Game opens an intro in which Sam, my residence don, explains the week in a few short pages and calls me by my name; I can go forward and back, or skip it; the last page starts the game; the main menu has How to play, which shows the same pages.
 
-#### Story 16: Get a note from my don every morning (Member 3)
+#### User Story 16: Get a note from my don every morning (Abdul)
 **As a player, I want a short note from my don on the game screen, so that what to do next comes from a person and not from a rule book.**
 
-- **Done when:** the game screen shows the don with one or two sentences for today: a greeting on Day 1, what is open or closed today and why (the Exam Centre on exam days, the Food Trucks in bad weather), what a walk costs when the weather makes it dearer, and a nudge when a stat is nearly gone or the week is ending with Academic Survival under 60; the note changes when the day or my stats change; the main menu greets me by my username; the win and lose screens end with a line from the don.
-- **Builds:** the `don_note` use case (the interactor picks what matters most today); `DonNoteViewModel`; the note on `GameView`.
-- **Depends on:** Stories 14 and 15; Stories 5, 8 and 9 for buildings, days and weather.
-
-### Backlog (not yet scoped)
-
-Ideas from the original plan that we will revisit once Phase 3 is merged: the three-round fight with the Shawarma Lady, buying from the Food Trucks shop, unlocking the Bahen lab with a good midterm (the midterm itself is Story 13), the Duo Owl NPC, free-text haggling scored by the LLM, LLM-written professor's comments, a face the player picks for themselves, extra content and sound.
+*Done when:* the game screen shows one or two sentences from Sam about what matters most right now: a greeting, what is open or closed today and why, what the weather does to a walk, or a warning when a stat is nearly gone or the week is ending with my grades too low; the main menu greets me by name; the win and lose screens end with a word from Sam.
 
 ---
 
 ## Use Cases
 
-Every use case that changes the game ends by building an **Outcome** (stat effects, items gained/lost, locations unlocked, time blocks used, message) and calling `GameState.apply(outcome)`. That one entity method handles clamping, weather scaling, logging, end-of-day and win/lose, so use cases don't duplicate rules and never call each other.
+Thirteen use cases, in the order a player meets them. The **actor is always the Player**.
 
-The use cases below describe the **finished behaviour**. The first version of each is the smaller one defined in its story above.
+| # | Use case | Owner | From story |
+|---|---|---|---|
+| 1 | [Sign up, log in and log out](#use-case-1-sign-up-log-in-and-log-out) | Fion | 1 |
+| 2 | [Start a new game](#use-case-2-start-a-new-game) | Zixi | 2, 9 |
+| 3 | [Read the intro](#use-case-3-read-the-intro) | Abdul | 15 |
+| 4 | [Walk to a building](#use-case-4-walk-to-a-building) | Zixi | 5, 9 |
+| 5 | [Pick up an item](#use-case-5-pick-up-an-item) | Lihi | 6 |
+| 6 | [Use an item](#use-case-6-use-an-item) | Lihi | 6, 12 |
+| 7 | [Talk to a character](#use-case-7-talk-to-a-character) | Abdul | 4, 7, 11 |
+| 8 | [Race for a Robarts seat](#use-case-8-race-for-a-robarts-seat) | Fion | 12 |
+| 9 | [Sit the Midterm from Hell](#use-case-9-sit-the-midterm-from-hell) | Abdul | 13 |
+| 10 | [End the day, and win or lose the week](#use-case-10-end-the-day-and-win-or-lose-the-week) | Fion | 8 |
+| 11 | [Save and load a game](#use-case-11-save-and-load-a-game) | Lihi | 3 |
+| 12 | [Read a transcript and past runs](#use-case-12-read-a-transcript-and-past-runs) | Lihi | 10 |
+| 13 | [Get a note from the don](#use-case-13-get-a-note-from-the-don) | Abdul | 16 |
 
-| Use case | Introduced by | Extended by |
-|---|---|---|
-| UC9 Sign Up / Log In / Log Out | Story 1 | |
-| UC11 Start New Game | Story 2 | Story 9 (weather) |
-| UC8 Save & Load | Story 3 | Stories 6, 8, 9 (more data saved) |
-| UC4 Talk to an NPC | Story 4 | Stories 7, 11 |
-| UC1 Navigate | Story 5 | Story 9 |
-| UC2 Collect / UC3 Use Item | Story 6 | Story 12 (buffs) |
-| UC12 End Day / Win or Lose | Story 8 | Story 10 |
-| UC1b Start Day | Story 8 | Story 9 |
-| UC10 View Transcript | Story 10 | |
-| UC6 Robarts Study Spot | Story 12 | |
-| UC7 Midterm from Hell | Story 13 | |
-| UC5 Fight | Backlog | |
+### Use Case 1: Sign up, log in and log out
 
-### Use Case 11: Start New Game (Member 1)
-- **Preconditions:** player is logged in.
-- **Main success scenario:** player selects New Game → system creates a game on Day 1 with the starting stats, an empty inventory and the player at Residence → system shows the game screen with the stats panel.
-- **Later:** the system also fetches and stores the 7-day forecast (Story 9).
+- **Main flow**
+  1. The player chooses Sign Up and enters a username and a password twice.
+  2. The system creates the account and returns to the login screen.
+  3. The player enters the username and password and chooses Login.
+  4. The system opens the main menu and greets the player by name.
+  5. The player chooses Log out, and the system returns to the login screen.
+- **Alternative flows**
+  - The username is taken, a box is empty, or the two passwords differ: the system says so and no account is made.
+  - The username or password is wrong: the system says so and stays on the login screen.
 
-### Use Case 12: End Day / Win or Lose (Member 4)
-- **Main success scenario:** the last time block is used, or the player selects End Day → system applies sleep (Energy +20), advances the day, resets time blocks and pickups, moves the player to Residence and autosaves → system shows the new day.
-- **Alternate flows:** after Day 7, system compares Academic Survival with 60 and shows win or lose. Any of Energy, Sanity or Academic Survival at 0 ends the game immediately as a loss. The run is archived (Story 10).
+### Use Case 2: Start a new game
 
-### Use Case 1: Navigate to a Location (Member 1)
-- **Primary actor:** Player. **Preconditions:** game in progress.
-- **Main success scenario:**
-  1. Player selects a building on the map.
-  2. System validates accessibility (open today? closed by weather? unlocked?) and that the player has enough Energy.
-  3. System deducts the travel cost and updates the current location.
-  4. System displays the location's description and what is available there.
-- **Alternate flows:** 2a. Closed → message and reason, no cost. 2b. Too tired → message. 3a. Energy reaches 0 → game over.
+- **Precondition:** the player is logged in.
+- **Main flow**
+  1. The player chooses New Game (and reads or skips the intro, Use Case 3).
+  2. The system fetches the 7-day Toronto forecast.
+  3. The system creates a game on Day 1 with the starting stats, an empty inventory and the player at Residence.
+  4. The system shows the game screen with today's weather.
+- **Alternative flows**
+  - The forecast cannot be fetched within a few seconds: the system makes up a week of weather, marks it "(made up)" and starts the game anyway.
 
-### Use Case 1b: Start Day (Member 4 with Member 1)
-1. System takes today's weather from the 7-day forecast (fetched at New Game and stored with the game).
-2. System sets difficulty, energy multiplier and closures, resets time blocks to 3, and moves the player to Residence.
-3. System shows the day banner, weather and map.
-- *Alt:* weather API failed at New Game → fallback pseudo-weather and a notice.
+### Use Case 3: Read the intro
 
-### Use Case 2: Collect or Buy an Item (Member 2)
-- **Preconditions:** player is at a location with a pickup or shop.
-- **Main success scenario:** player selects an item → system validates (available today, enough Money for shop items, inventory not full: max 5) → system adds it (and deducts Money) → display updates.
-- **Alternate flows:** already taken today; too poor; inventory full → message, no change.
+- **Main flow**
+  1. The player chooses New Game.
+  2. The system shows the first page of the intro, in which the don greets the player by name.
+  3. The player goes forward and back through the pages.
+  4. On the last page the player chooses Start my week, and the system starts the game (Use Case 2).
+- **Alternative flows**
+  - The player chooses Skip intro on any page: the system starts the game at once.
+  - The player opens the intro from How to play on the main menu: the last page returns to the menu and nothing is started.
 
-### Use Case 3: Use an Item (Member 2)
-- **Main success scenario:** player selects an item and clicks Use → system validates (player has it; a buff is not already active) → system applies an instant effect (e.g. Coffee: Energy +20, Sanity −5) or adds a buff → item removed → stats and inventory refresh.
+### Use Case 4: Walk to a building
 
-### Use Case 4: Talk to an NPC (Member 3)
-- **Preconditions:** player is at the NPC's location and has a time block left.
-- **Main success scenario:**
-  1. Player selects an NPC.
-  2. System shows the greeting and response options (authored in `dialogues.json`; the in-character wording comes from the LLM).
-  3. Player picks a response.
-  4. System resolves it: another node or a final **Outcome** (stat effects, item given/stolen, location unlocked).
-  5. System uses one time block and displays the result.
-- **Alternate flows:** 1a. No time blocks left → message. 2a/4a. LLM unavailable or too slow (> ~4 s) or returns invalid output → the scripted line is used instead.
-- **Rule:** the LLM only writes flavour text; outcomes come from the authored dialogue tree.
+- **Precondition:** a game is in progress.
+- **Main flow**
+  1. The player chooses a building on the map.
+  2. The system checks that the building is open today and that the player has enough Energy.
+  3. The system takes the cost of the walk from the player's Energy and moves them.
+  4. The system shows the building: its description and what can be done there.
+- **Alternative flows**
+  - The building is closed (not open today, or shut by the weather): the system says why and nothing is charged.
+  - The player does not have enough Energy: the system says so and suggests ending the day.
+  - The walk takes the player's Energy to 0: the game is over.
+  - The player chooses the building they are already in: the system shows it again at no cost.
 
-### Use Case 6: Robarts Study Spot Challenge (Member 4)
-- **Main success scenario:** "Scanning for seats…" for a random 1–4 s → button turns green → player clicks → system compares reaction time with thresholds divided by effective Difficulty (Great ≤ 300 ms, OK ≤ 500 ms) → applies Outcome.
-- **Effects:** *Great:* Academic +10, Sanity +5. *OK:* Academic +5. *Miss:* Sanity −10, Energy −10 (weather-scaled).
-- **Alt:** clicking before green is a false start = miss ("Snooze you lose").
+### Use Case 5: Pick up an item
 
-### Use Case 7: Midterm from Hell (Member 3)
-- **Main success scenario:** player at the Exam Centre clicks Sit the midterm → system checks the game (in progress, at the Exam Centre, not sat today, a time block left) → system picks 8 random words and a time to memorise them (15 s ÷ effective difficulty) → the words show, then disappear → player types what they remember and submits → system counts the matches, builds one Outcome (stat effects by score, one time block, the Cheat Sheet lost if carried) and applies it → the result shows; if that was the day's last time block the next day begins.
-- **Alternatives:** already sat today / not at the Exam Centre → refused with a message, nothing changes. Cheat Sheet carried → 2 of the words stay visible while answering. A stat reaches 0 → the lose screen.
+- **Precondition:** the player is at a building that has something to pick up.
+- **Main flow**
+  1. The player chooses Pick up for an item.
+  2. The system checks that it has not been taken today and that there is room for it.
+  3. The system adds it to the inventory and says so. The item cannot be picked up again until tomorrow.
+- **Alternative flows**
+  - The inventory already holds five items: the system says so and nothing changes.
 
-### Use Case 8: Save & Load Game (Member 2)
-Player clicks Save (also automatic at the end of each day) → system writes the game state to the local database in one transaction. Load reads the latest saved run and restores it. On failure the state is unchanged and an error is shown.
+### Use Case 6: Use an item
 
-### Use Case 9: Sign Up / Log In / Log Out (Member 4)
-Player enters username/password → system creates or authenticates a local account (salted password hash) → title screen (New Game / Load Game / Past Runs / Log out). Log out returns to the login screen.
+- **Main flow**
+  1. The player chooses Use on an item in their inventory.
+  2. The system applies the item's effect (for example Coffee: Energy +20, Sanity −5) and removes it.
+  3. The stats and the inventory on screen change.
+- **Alternative flows**
+  - The item prepares the player for a challenge (Earplugs): nothing changes yet, and the next race is easier.
+  - The player already has one of those ready: the second is kept for later.
+  - The item works by itself (the Cheat Sheet): it has no Use button.
+  - Using the item takes a stat to 0: the game is over.
 
-### Use Case 10: View Transcript (Member 2)
-After a run ends (or from Past Runs) → system loads the run's day summaries and event log → displays a day-by-day table (weather, stats, what happened) and a final report card with a letter grade based on Academic Survival → a finished run is stored in the run history.
+### Use Case 7: Talk to a character
 
-### Backlog use cases
-- **UC5 Fight an NPC:** a three-round Strike / Block / Haggle bout against the Shawarma Lady, won with at least two round wins; difficulty and buffs apply.
+- **Precondition:** the player is at the character's building.
+- **Main flow**
+  1. The player chooses to talk to the character.
+  2. The system shows the character and what they say, with the responses the player can give.
+  3. The player picks a response.
+  4. The system works out what that response does. The character's reply is written for this moment, in their own voice.
+  5. If the conversation goes on, the system shows the reply and the next responses, and the flow returns to step 3.
+  6. Otherwise the system applies the result (stat changes, perhaps an item), uses one time block, and shows what happened.
+- **Alternative flows**
+  - The reply cannot be written in time, or at all: the scripted line is shown. The result of the response is the same either way.
+  - The response costs money the player does not have: the system says so and the player can pick again.
+  - The result takes a stat to 0: the game is over.
+  - That was the day's last time block: the next day begins.
 
-Full descriptions: [docs/readme-versions/README_v0.md](docs/readme-versions/README_v0.md).
+### Use Case 8: Race for a Robarts seat
+
+- **Precondition:** the player is at Robarts Library.
+- **Main flow**
+  1. The player chooses Race for a seat, then Start.
+  2. The system waits a random one to four seconds, then turns the button green.
+  3. The player clicks, and the system measures how long that took.
+  4. The system judges the click as Great, OK or a Miss. Bad weather makes the limits tighter and Earplugs loosen them.
+  5. The system applies the result, uses one time block and shows how it went.
+- **Alternative flows**
+  - The player clicks before the button turns green: a Miss.
+  - The player does not click within two seconds: a Miss.
+
+### Use Case 9: Sit the Midterm from Hell
+
+- **Precondition:** it is Day 3 or Day 6 and the player is at the Exam Centre.
+- **Main flow**
+  1. The player chooses Sit the midterm.
+  2. The system shows eight words and a countdown. Bad weather makes the countdown shorter.
+  3. When the time is up the words disappear and the player types the ones they remember.
+  4. The player hands the paper in.
+  5. The system counts the words the player got (order and capitals do not matter), applies the result and uses one time block.
+  6. The system shows the score and the words that were missed.
+- **Alternative flows**
+  - The player is carrying a Cheat Sheet: two of the words stay on screen, and the Cheat Sheet is taken away afterwards.
+  - The player has already sat today's midterm: there is no second paper.
+
+### Use Case 10: End the day, and win or lose the week
+
+- **Main flow**
+  1. The player uses their last time block, or chooses End Day.
+  2. The system puts the player to sleep (Energy +20), moves them to Residence, starts the next day and saves the game.
+  3. The system shows the new day and its weather.
+- **Alternative flows**
+  - That was Day 7 and Academic Survival is 60 or more: the system shows the win screen.
+  - That was Day 7 and Academic Survival is under 60: the system shows the lose screen.
+  - At any time, Energy, Sanity or Academic Survival reaches 0: the system shows the lose screen at once.
+
+### Use Case 11: Save and load a game
+
+- **Main flow (save)**
+  1. The player chooses Save Game and may give the save a name.
+  2. The system stores the whole game under the player's account and confirms it.
+- **Main flow (load)**
+  1. The player chooses Load Game.
+  2. The system lists the player's saved games, newest first, with the day and stats of the one selected.
+  3. The player picks one and chooses Load.
+  4. The system brings the game back exactly as it was saved: day, stats, location, inventory, weather and time left.
+- **Alternative flows**
+  - There are no saved games: the system says so.
+  - The player chooses Delete: after a confirmation the save is removed.
+  - Something goes wrong while saving or loading: the game on screen is unchanged and a message is shown.
+  - The player chooses Quit Game: after a confirmation the system returns to the main menu, and progress since the last save is lost.
+
+### Use Case 12: Read a transcript and past runs
+
+- **Main flow**
+  1. A game ends and the player chooses View Transcript.
+  2. The system shows a table with one row per day (weather, stats, what happened) and a letter grade from A to F based on Academic Survival.
+  3. The player opens a day to read everything that happened on it.
+- **Alternative flows**
+  - From the main menu the player chooses Past Runs: the system lists their finished weeks, and opens the transcript of the one they pick.
+
+### Use Case 13: Get a note from the don
+
+- **Main flow**
+  1. A day begins, or something changes during it.
+  2. The system works out what matters most right now and shows it as a short note from the don, above the map.
+- **What the note says, in order of importance**
+  - A stat is nearly gone: which one, why it matters and what to do.
+  - It is Day 6 or 7 and Academic Survival is under 60: how many days are left and what is needed.
+  - Otherwise: a greeting, what is open or closed today, and what the weather does to a walk.
 
 ---
 
 ## Minimal Viable Product (MVP)
 
-The MVP is the end of Phase 3: twelve stories merged and the Phase 3 demo running.
+The MVP is the game at the end of Phase 3: a week that can be played from sign-up to transcript, in real weather, with characters who answer in their own voice.
 
-| Team Member | Phase 1 | Phase 2 | Phase 3 | Co-owns (integration point) |
-|-------------|---------|---------|---------|-----------------------------|
-| Member 1 | S2 New game and stats | S5 Move around campus | S9 Real weather | Items at locations (M2); days and unlocks (M4) |
-| Member 2 | S3 Save and load | S6 Pick up and use an item | S10 Transcript and past runs | NPC rewards (M3); user table (M4) |
-| Member 3 | S4 First conversation | S7 Talk to whoever is here | S11 LLM voices | Difficulty and buffs (M4) |
-| Member 4 | S1 Sign up, log in, log out | S8 Survive a week | S12 Robarts race | Days and unlocks (M1); user table (M2) |
+| Team Member | MVP Use Case | Also built for the MVP |
+|-------------|--------------|------------------------|
+| **Zixi** | **Use Case 4: Walk to a building**, with the real weather deciding the cost and what is closed | Use Case 2: Start a new game |
+| **Lihi** | **Use Case 11: Save and load a game** | Use Cases 5 and 6: Pick up and use an item; Use Case 12: Read a transcript and past runs |
+| **Abdul** | **Use Case 7: Talk to a character**, with replies written by the LLM | |
+| **Fion** | **Use Case 10: End the day, and win or lose the week** | Use Case 1: Sign up, log in and log out; Use Case 8: Race for a Robarts seat |
 
-After the MVP, Phase 4 adds S13 Midterm from Hell (Member 3).
-
-Longer reasoning, risks and the presentation split: [docs/PROJECT_SUMMARY.md](docs/PROJECT_SUMMARY.md).
+Built after the MVP: Use Case 9 (the midterm), Use Case 3 (the intro) and Use Case 13 (the don's note).
 
 ---
 
 ## Entities
 
-Plain Java; no Swing, JSON, SQL or API dependencies. Entities appear in the phase where they are first needed:
+The entities are plain Java. None of them knows about screens, files, the database or the internet.
 
-| Phase | Entities |
-|---|---|
-| 1 | Player, StatEffects, Outcome, GameState, GameStatus, User, NPC, DialogueNode, DialogueOption |
-| 2 | Location, Item, Inventory |
-| 3 | Weather, WeatherCondition, Buff, EventRecord, DaySummary, RunSummary |
-| 4 | Midterm |
+```mermaid
+classDiagram
+    direction LR
+    class GameState {
+        day
+        remainingTimeBlocks
+        currentLocationId
+        status
+        apply(Outcome) GameStatus
+        startNextDay() GameStatus
+        travelEnergyCost() int
+        effectiveDifficulty(kind) double
+        closedReason(Location) String
+    }
+    class Player {
+        energy
+        sanity
+        academicSurvival
+        money
+        applyEffects(StatEffects)
+        isOutOfStat() boolean
+    }
+    class Outcome {
+        effects
+        itemsGained
+        itemsLost
+        timeBlocksUsed
+        newLocationId
+        message
+    }
+    class StatEffects {
+        energyDelta
+        sanityDelta
+        academicDelta
+        moneyDelta
+    }
+    class Weather {
+        condition
+        lowC
+        highC
+        getDifficulty() double
+        closes(Location) boolean
+    }
+    class Location {
+        name
+        openDays
+        closedInBadWeather
+        npcIds
+        pickupItemIds
+    }
+    class Inventory {
+        itemIds
+        isFull() boolean
+    }
+    class Item {
+        name
+        effects
+        buff
+    }
+    class Buff {
+        kind
+        difficultyModifier
+    }
+    class NPC {
+        name
+        persona
+        nodes
+    }
+    class DialogueNode {
+        text
+        options
+    }
+    class DialogueOption {
+        text
+        outcome
+        nextNodeId
+    }
 
-- **Player:** `energy, sanity, academicSurvival` (0–100), `money` (≥ 0); `applyEffects(StatEffects)`, `isOutOfStat()`.
-- **StatEffects:** `energyDelta, sanityDelta, academicDelta, moneyDelta`; `withEnergyLossScaled(double)`.
-- **Weather / WeatherCondition:** CLEAR, CLOUDY, RAIN, SNOW, EXTREME_TEMP; `temperatureC`; `getDifficulty()`, `getEnergyLossMultiplier()`, `closes(Location)`.
-- **Location:** `id, name, description, openDays, closedInBadWeather, requiresUnlock, npcIds, challengeIds, pickupItemIds, shopPrices`.
-- **Item / Buff / Inventory:** item has `id, name, description, instantEffects, buff`; buff has `ChallengeKind appliesTo` (REACTION, MEMORY, FIGHT) and `difficultyDelta`; inventory holds up to 5 items.
-- **NPC / DialogueNode / DialogueOption:** NPC has `id, name, persona, startNodeId` (where it stands comes from `Location.npcIds`); node has `text, options`; option has `text` and either `nextNodeId`, a final `Outcome`, or `fightOpponentId`.
-- **Outcome:** `effects, itemsGained, itemsLost, unlockedLocationIds, timeBlocksUsed, newLocationId, message`. Immutable; built with `Outcome.Builder` (unset parts default to no effect, empty lists, 0 blocks, `null` location = stay put, empty message).
-- **GameState:** `day, timeBlocksLeft, player, forecast, inventory, activeBuffs, currentLocationId, unlockedLocationIds, pickedUpToday, eventLog, daySummaries`. Methods: `apply(Outcome) → GameStatus` (IN_PROGRESS, DAY_ENDED, WON, LOST), `effectiveDifficulty(kind)`, `consumeBuffs(kind)`, `startNextDay()`.
-- **EventRecord / DaySummary / RunSummary:** a logged event (`day, source, message, effects`); an end-of-day snapshot (`day, weather, stats`); a finished run (`result, daysSurvived, finalStats, gradeLetter`).
-- **User:** `username, passwordHash`.
+    GameState "1" *-- "1" Player
+    GameState "1" *-- "1" Inventory
+    GameState "1" o-- "7" Weather : forecast
+    GameState "1" o-- "0..*" Buff : ready to use
+    GameState ..> Outcome : applies
+    GameState ..> Location : asks if open
+    Outcome "1" *-- "1" StatEffects
+    Player ..> StatEffects : changed by
+    Item "1" *-- "1" StatEffects
+    Item "1" o-- "0..1" Buff
+    NPC "1" *-- "1..*" DialogueNode
+    DialogueNode "1" *-- "1..*" DialogueOption
+    DialogueOption "1" o-- "0..1" Outcome
+```
+
+| Entity | What it is | What it holds |
+|---|---|---|
+| **GameState** | One game in progress. `apply(Outcome)` is the single place where an action changes the game, so every rule is written once. | The day, the time blocks left, where the player is, whether the game is in progress, won or lost; the player, their inventory, the week's forecast, buffs that are ready, and the record of what has happened |
+| **Player** | The student's four stats. The only class that changes them, and it keeps them in range. | Energy, Sanity, Academic Survival (0 to 100), Money (0 or more) |
+| **Outcome** | The result of any action: what changes in the game. | Stat changes, items gained and lost, time blocks used, a new location, a message |
+| **StatEffects** | A set of changes to the four stats. | Four numbers, positive or negative |
+| **Weather**, **WeatherCondition** | One day's weather and what it does to the day. | Clear, cloudy, rain, snow or extreme temperature; the low and high; how much harder challenges are and how much more a walk costs |
+| **Location** | A campus building. | Name, description, the days it is open, whether bad weather closes it, who is there and what can be picked up |
+| **Item**, **Buff**, **Inventory** | Something the player can carry; the help it gives in a challenge; the five-item bag. | An item's stat changes and its buff; a buff's kind of challenge and how much easier it makes it |
+| **NPC**, **DialogueNode**, **DialogueOption** | A character and their branching conversation. | A name and a persona; what they say at each point; each response with either its result or the point it leads to |
+| **Midterm** | One sitting of the Midterm from Hell and the rules for marking it. | The eight words on the paper; the scores that count as great and as a pass |
+| **IntroPage** | One page of the intro. | A title and what the don says |
+| **User**, **UserSession** | An account, and who is logged in right now. | Username and password hash |
+| **EventRecord**, **DaySummary**, **RunSummary** | The transcript: one thing that happened, how a day ended, and a finished week. | The day, a message and stat changes; a day's weather and stats; the result, final stats and letter grade |
 
 ---
 
-### Skeleton contract (Story 2)
-
-Merged in the Story 2 skeleton PR. Build your story against these; if you need to change one, say so in your PR and update this section.
-
-**Entities (implemented now)**
-
-| Class | What you can rely on |
-|---|---|
-| `StatEffects` | Immutable deltas `(energy, sanity, academic, money)`; `StatEffects.NONE`. |
-| `Player` | `createNew()` = 100 / 100 / 50 / $50. `applyEffects(StatEffects)` clamps Energy, Sanity, Academic Survival to 0–100 and Money to ≥ 0. `isOutOfStat()` is true when Energy, Sanity or Academic Survival is 0 (Money 0 is not a loss). |
-| `Outcome` | See above. Every use case that changes the game builds one. |
-| `GameState` | `startNew()` = Day 1 of `TOTAL_DAYS` (7) at `START_LOCATION_ID` (`"residence"`). `apply(Outcome) → GameStatus`: applies effects, moves the player if `newLocationId != null`, sets `LOST` when a stat hits 0; once `WON`/`LOST` it ignores further outcomes. Time blocks, items, weather, logging and end-of-day are added to `apply` by later stories without changing its signature. |
-| `GameStatus` | `IN_PROGRESS, DAY_ENDED, WON, LOST`. |
-
-**Shared use case interface**
-
-```java
-package use_case;
-public interface GameStateDataAccessInterface {
-    void saveGameState(GameState gameState);  // replaces the current game
-    GameState getGameState();                 // null before New Game
-}
-```
-
-Implemented by `data_access.InMemoryGameStateDataAccessObject`. Interactors get the current game from it, call `apply(outcome)`, and never call each other. In tests, use your own small fake (see `NewGameInteractorTest`).
-
-**Shared interface adapters and views**
-
-- `interface_adapter.ViewModel<T>`: base class with `getViewName()`, `getState()/setState(T)`, `firePropertyChanged()` / `firePropertyChanged(String)` and `addPropertyChangeListener(...)`. The default property name is `"state"`.
-- `ViewManagerModel`: its state is the card name on screen. To switch screens, call `show(viewName)`.
-- `interface_adapter.hud.HudViewModel` / `HudState`: `day, totalDays, energy, sanity, academicSurvival, money`. **Every presenter whose use case changes stats updates this view model**, and `view.StatsPanel` redraws itself. Use `showStats(energy, sanity, academicSurvival, money)` (or the longer one that also takes the day and the time blocks) so the day and the weather are kept, and `showError(message)` for the game's error popup. A presenter that can end the game calls `ResultViewModel.showFinishedGame(...)` and then shows the result card. Later stories add fields here (time blocks in Story 8). The current location is shown by the map (Story 5), not the HUD.
-- `view.GameView` (card `"game"`) holds the `StatsPanel` at the top; later stories fill its centre.
-- `view.TitleView` (card `"title"`) is the main menu: New Game, Load Game, Past Runs and Log out.
-- `app.AppBuilder`: each story adds its own `addXView()` and `addXUseCase()` methods and chains them in `Main`. Add views before the use cases that need them.
-
-**Use case: `use_case/new_game/`**: `NewGameInputBoundary.execute(NewGameInputData)` → `NewGameInteractor` (creates the game with `GameState.startNew()`, saves it, presents it) → `NewGameOutputBoundary.prepareSuccessView(NewGameOutputData)` → `NewGamePresenter` (fills `HudViewModel`, switches to `"game"`). `NewGameInputData` is empty for now; Story 1 adds the username.
-
-### Talking to characters (Stories 4 and 7)
-
-Story 4 added the first conversation. Story 7 put characters at their buildings and let conversations branch. Story 11 (next section) lets an LLM write the replies.
-
-**Entities (implemented now)**
-
-| Class | What you can rely on |
-|---|---|
-| `NPC` | `id, name, startNodeId` and a list of nodes. `getNode(nodeId)` returns the node or `null`; `getStartNode()` is where every conversation begins. Where a character stands is **not** stored here: each `Location` lists its `npcIds` (see `locations.json`), so there is one source of truth. `persona` arrives with Story 11. |
-| `DialogueNode` | `id, text` (what the character says) and its options. `getOption(optionId)` returns the option or `null`. |
-| `DialogueOption` | `id, text` (the words on the button), an `Outcome` and a `nextNodeId`. If `leadsToAnotherNode()` is true the conversation continues at `nextNodeId` and the `Outcome` is not used. Otherwise the option ends the conversation and its `Outcome` is applied. |
-
-**Content: `src/main/resources/dialogues.json`**
-
-```json
-{
-  "npcs": [
-    {
-      "id": "stressed_ta",
-      "name": "Stressed TA",
-      "startNodeId": "greeting",
-      "nodes": [
-        {
-          "id": "greeting",
-          "text": "What the character says.",
-          "options": [
-            {
-              "id": "ask_for_help",
-              "text": "A response that keeps the conversation going",
-              "nextNodeId": "help"
-            },
-            {
-              "id": "ask_if_okay",
-              "text": "A response that ends the conversation",
-              "message": "What happens when the player picks it.",
-              "energy": 0, "sanity": 5, "academic": 0, "money": 0,
-              "itemsGained": ["protein_bar"]
-            }
-          ]
-        },
-        { "id": "help", "text": "...", "options": [] }
-      ]
-    }
-  ]
-}
-```
-
-- An option with `nextNodeId` leads to that node and changes nothing.
-- Any other option ends the conversation. `message`, the four stat changes and `itemsGained` are optional (they default to an empty message, 0 and no items).
-- A whole conversation costs **one time block**, however many nodes it goes through. Only the option that ends it uses the block.
-- To put a character somewhere, add their id to that building's `npcIds` in `locations.json`. Adding a character or a response means editing these files only, with no code change. A test checks that every id in `npcIds` has a conversation and that no `nextNodeId` points to a missing node.
-
-Right now the Shawarma Lady is at the Food Trucks and the Stressed TA is at Bahen.
-
-**Use case: `use_case/talk_to_npc/`**: `TalkToNpcInputBoundary` has four methods.
-
-- `lookAround()`: finds the characters at the player's building and presents them (`prepareNpcsHereView`) so the screen can show a Talk button for each. It never fails; with no game or nobody around the list is empty.
-- `start(StartTalkInputData)`: presents the character's greeting and options (`prepareDialogueView`). Refused if the character is not at the player's building or there is no time block left. Changes nothing in the game.
-- `choose(ChooseOptionInputData)`: finds the option by `npcId, nodeId, optionId`. If it leads to another node, that node is presented (`prepareDialogueView` again). If it ends the conversation, its `Outcome` goes to `GameState.apply` and the message and new stats are presented (`prepareResultView`). A response that costs more money than the player has is refused.
-- `leave()`: goes back to the game screen (`prepareGameView`).
-
-Anything that goes wrong (no game, game already over, character somewhere else, unknown option, not enough money) goes to `prepareFailView(message)` and changes nothing. Characters come from `DialogueDataAccessInterface.getNpc(npcId)`, implemented by `data_access.JsonDialogueDataAccessObject`; buildings come from the shared `LocationDataAccessInterface`.
-
-**Screens**
-
-- `interface_adapter.talk_to_npc.NpcsHereViewModel` / `NpcsHereState`: the ids and names of the characters at the player's building.
-- `view.TalkPanel`: one "Talk to the ..." button per character in `NpcsHereState`, and nothing when nobody is around. `GameView` and `LocationView` each have one (`addTalkPanel`). `AppBuilder` calls `lookAround()` every time `HudViewModel` fires a new `HudState`, which is the same way the map keeps itself up to date.
-- `interface_adapter.talk_to_npc.DialogueViewModel` / `DialogueState`: who is talking, what they said, the options, and after the last choice the result message. It fires `"state"` to redraw and `"error"` to show an error message.
-- `view.DialogueView` (card `"dialogue"`) shows the `StatsPanel`, the speech and one button per option, then a Back button once the conversation has ended.
-
-**Item rewards:** an option's `itemsGained` are read into its `Outcome` (the TA's protein bar is the first one), but `GameState.apply` does not store items yet. They will reach the player's inventory when Story 6 adds it; nothing else in the talk use case needs to change.
-
-### LLM-voiced replies (Story 11)
-
-Every time the player picks a response, the character's reply is written by a **dialogue generator**. With an API key that is an LLM; without one, or whenever the LLM fails, it is the scripted line from `dialogues.json`. The greeting is always scripted so a conversation opens instantly.
-
-**The one rule:** the generator only chooses the *words*. Which node comes next, and what the `Outcome` does to the player, were already decided by the dialogue tree before the generator is asked. The LLM cannot change a price, hand out an item or skip a time block.
-
-**Use case layer (`use_case/talk_to_npc/`)**
-
-| Class | What you can rely on |
-|---|---|
-| `NpcDialogueGeneratorInterface` | `String generate(NpcDialogueRequest)`. Returns the line to show, or throws `NpcDialogueException` if it has no usable line. |
-| `NpcDialogueRequest` | What the generator is told: `npcName`, `persona`, `weather`, `playerSummary` (day and the four stats, after the outcome), `playerChoice` (the words on the button) and `scriptedLine`. |
-| `TalkToNpcInteractor` | Takes an optional generator as its last constructor argument. With `null`, or if the generator throws, the scripted line is used. `weather` is `"unknown"` (`TalkToNpcInteractor.WEATHER_UNKNOWN`) until Story 9 adds real weather; **Story 9 only needs to pass the real weather text here.** |
-
-`NPC` now has a `persona` (an optional `"persona"` string per character in `dialogues.json`). The game rules never read it; it is only sent to the LLM.
-
-**Data access (`data_access/`)**
-
-| Class | What it does |
-|---|---|
-| `ScriptedNpcDialogueGenerator` | Returns the scripted line. Cannot fail. |
-| `LlmNpcDialogueGenerator` | Asks an OpenAI GPT model for the line (see API Usage). Throws `NpcDialogueException` on any problem: no internet, bad key, rate limit, refusal, a reply that is not `{"reply": "..."}`, or a reply over 40 words (`NpcReplyParser`). |
-| `FallbackNpcDialogueGenerator` | Wraps two generators (Decorator pattern). Tries the first with a time limit and uses the second if the first is slow, throws or returns nothing. It logs why, for whoever is running the game. |
-| `LlmApiKey` | Finds the key: the `LLM_API_KEY` environment variable first, then an `LLM_API_KEY=...` line in a `.env` file. |
-
-`AppBuilder` puts them together: with a key, `Fallback(Llm, Scripted)` with a 4-second limit; with no key, just `Scripted`, and the LLM is never contacted.
-
-**Not freezing the window**
-
-- `view.DialogueView` shows "… is thinking of what to say" and calls `controller.choose(...)` from a `SwingWorker`, so the wait happens on a background thread.
-- `interface_adapter.talk_to_npc.SwingThreadTalkToNpcPresenter` wraps the real `TalkToNpcPresenter` and moves every call back onto Swing's thread, because only that thread may change what is on screen. The real presenter is unchanged.
-
-**Testing**
-
-- `mvn test` needs no key and no internet. `LlmNpcDialogueGeneratorTest` starts a small pretend LLM server on the local machine and checks both what we send and how we cope with good answers, errors, refusals, bad JSON and slow replies.
-- To try the real LLM, set up a key and run `manual.TryTheLlm` (in `src/test/java`) by hand. It is not a JUnit test, so `mvn test` never runs it.
-
-### Moving around campus (Story 5)
-
-**Entity: `entity.Location`**: `id, name, description, openDays, closedInBadWeather, npcIds, pickupItemIds`. `isOpenOn(day)` is true on the open days (an empty set means every day). `closedReason(day)` returns a message for the player, e.g. "Exam Hall is closed today. It is only open on Days 3 and 6.", or `null` when open. `closedInBadWeather` is used by Story 9 (`GameState.closedReason(location)` adds the weather to the open days); `npcIds` and `pickupItemIds` are there for Stories 7 and 6. `GameState.travelEnergyCost()` is what a walk costs: 5 (`BASE_TRAVEL_ENERGY`), scaled by the weather since Story 9.
-
-**Content: `src/main/resources/locations.json`**: the five buildings, in map order. Location ids for other stories to use: `residence`, `robarts`, `bahen`, `food_trucks`, `exam_hall`.
-
-```json
-{ "locations": [
-  { "id": "exam_hall", "name": "Exam Centre", "description": "What the player reads on arrival.",
-    "openDays": [3, 6], "closedInBadWeather": false, "npcIds": [], "pickupItemIds": [] }
-] }
-```
-
-**Data access:** `use_case.LocationDataAccessInterface` (`getLocation(id)`, `getAllLocations()`) is shared by every use case that needs buildings; `data_access.JsonLocationDataAccessObject` implements it.
-
-**Use case: `use_case/navigate/`**: `NavigateInputBoundary` has two methods.
-
-- `execute(NavigateInputData(locationId))`: refuses, at no cost, when there is no game in progress, the building is unknown, it is closed today, or Energy is below the travel cost (`prepareFailView(message)`). Clicking the building the player is already in is not a walk: it opens that building's screen again for free (`energySpent` is 0 and the screen says "You are already here."). Otherwise it applies an `Outcome` (Energy −cost, `moveTo(locationId)`) and presents the arrival (`prepareSuccessView(NavigateOutputData)`). Walking does not use a time block. Walking with exactly enough Energy drops it to 0 and loses the game; that loss is autosaved.
-- `showMap()`: presents every building with today's closures and where the player is (`prepareMapView(MapOutputData)`).
-
-**Screens**
-
-- `interface_adapter.navigate.MapViewModel` / `MapState` (fires `"state"` to redraw, `"error"` for a refused walk) and `view.MapView`, which fills the centre of `GameView`. Closed buildings are greyed out but clickable, so the player is told why. The map asks `showMap()` again whenever the HUD changes (new game, load, new day, a walk).
-- `interface_adapter.navigate.LocationViewModel` / `LocationState` and `view.LocationView` (card `"location"`): the building's name, description and "Back to map". **Stories 6, 7, 12 and 13 add their buttons here** (pick up, talk, race for a seat, sit the midterm), each as its own small panel that is also on the game screen.
-- `NavigatePresenter` updates `HudViewModel` after a walk, and shows the result screen if the walk lost the game.
-- `AppBuilder.addNavigateUseCase()` builds all of this; call it after `addPersistenceUseCases()` so the autosave is available.
-
-### Real weather (Story 9)
-
-**Entities:** `entity.WeatherCondition` (`CLEAR`, `CLOUDY`, `RAIN`, `SNOW`, `EXTREME_TEMP`, each with the difficulty and energy-loss multiplier from the weather table) and `entity.Weather` (a condition plus the day's low and high in °C). Build one with `Weather.of(sky, lowC, highC)`: a low below −15 °C or a high above 30 °C makes it `EXTREME_TEMP`. `weather.closes(location)` is true in snow or extreme temperatures for buildings with `closedInBadWeather` (the Food Trucks). `describe()` gives the player's text, e.g. "Rain, 3 to 11 °C".
-
-**`GameState`** holds the week's forecast (`setForecast`, `getForecast`; day *N* uses entry *N* − 1) and is the one place the weather rules live:
-
-- `getWeatherToday()`: today's weather, or `null` for a game saved before Story 9. With no weather every rule behaves like a cloudy day.
-- `travelEnergyCost()`: 5 × the energy-loss multiplier, rounded (clear/cloudy 5, rain 6, snow/extreme 8).
-- `closedReason(location)`: the building's open days first, then the weather, e.g. "Food Trucks is closed today because of the weather (snow)." Navigate uses this for walks and the map.
-- `effectiveDifficulty(kind)`: the weather's difficulty (clear 0.9 … snow 1.3), never below 0.5. **Story 12** lowers it with buffs for that `kind`; the race should read difficulty from here.
-
-**Data access:** `use_case.WeatherDataAccessInterface.getForecast(days)` throws `WeatherUnavailableException` when it can't deliver. `data_access.OpenMeteoWeatherDataAccessObject` is the real forecast (Java's built-in `HttpClient` + org.json, 4-second time limit); `data_access.FallbackWeatherDataAccessObject` makes up a believable week, seeded with today's date, and never fails.
-
-**Use case:** `NewGameInteractor` asks for the real forecast, and on any failure (or fewer than 7 days) uses the fallback and adds a notice to `NewGameOutputData`. New Game now runs on a background thread (`NewGameController.executeInBackground`) so the window doesn't freeze while the forecast loads; `SwingThreadNewGamePresenter` moves the presenter's updates back onto Swing's thread.
-
-**Screens:** `HudState` carries the week's forecast as text and shows today's entry, so every presenter that copies the HUD state keeps the right weather as days pass. `StatsPanel` has a **Weather** row; made-up weather is marked "(made up)" with the reason as a tooltip.
-
-**Saves:** the forecast is stored in `game_saves.forecast_json` (`data_access.ForecastJson`), so a loaded game keeps its week. Older saves, or a forecast that can't be read, load with no weather.
-
-**Other stories use it too:** the transcript's Weather column (Story 10) stores `getWeatherToday().describe()` for each day, and the LLM request (Story 11) carries the same text. Both fall back (a dash, `WEATHER_UNKNOWN`) for a game that has no forecast.
-
-### Midterm from Hell (Story 13)
-
-**Entity: `entity.Midterm`** is one sitting: the 8 words on the paper and the rules for marking. `countRecalled(answers)` ignores order, letter case and repeats; `getMissedWords(answers)` lists what was left out. The numbers live here as constants: `WORD_COUNT` 8, `BASE_SECONDS` 15, `GREAT_SCORE` 7, `PASS_SCORE` 4. `Midterm.secondsToMemorize(difficulty)` is 15 ÷ difficulty, rounded and never under 5 (clear 17 s, cloudy 15 s, rain 13 s, snow 12 s). `Midterm.effectsFor(score)` gives the stat changes:
-
-| Score | Result | Effects |
-|---|---|---|
-| 7–8 | Great | Academic +15, Sanity +5 |
-| 4–6 | Pass | Academic +5 |
-| 0–3 | Fail | Academic −10, Sanity −10 |
-
-**`GameState`** remembers the day the midterm was last sat (`markMidtermSat()`, `hasSatMidtermToday()`), so there is one midterm per exam day. It needs no reset at the end of the day: when the day number moves on, the remembered day no longer matches.
-
-**Content: `src/main/resources/midterm_words.json`** is the word list, `{"words": ["recursion", "syllabus", ...]}`. Every word must be a single word (answers are split on spaces and commas). Add as many as you like; a paper is 8 picked at random.
-
-**Use case: `use_case.midterm.MidtermInteractor`**
-
-- `lookAround()`: is the player at the Exam Centre (location id `exam_hall`) in a game that is still going, and has today's midterm been sat? The "Sit the midterm" button is drawn from this.
-- `start()`: refuses with a message if there is no game, the game is over, the player is somewhere else, today's midterm has been sat, or no time block is left. Otherwise it shuffles the word list (with the `Random` it was given, so tests can fix the paper), takes 8 words, and works out the time from `gameState.effectiveDifficulty("midterm")`. With a Cheat Sheet in the inventory, the first 2 words are sent along to stay on screen. Nothing in the game changes yet.
-- `submit(words, answers)`: checks the same things again, marks the paper, and builds **one** `Outcome` (the effects for the score, one time block, source `"midterm"`, the Cheat Sheet lost if it was carried). It marks the midterm as sat and calls `GameState.apply`, then autosaves if that ended the day or the game, the same as a conversation. The words come back in the input data, so the interactor keeps nothing between the two calls.
-- `leave()`: back to the game screen.
-
-**Screens**
-
-- `MidtermPanel` is the "Sit the midterm" button. Like `TalkPanel`, there is one on the game screen and one on the location screen, both listening to `MidtermEntryViewModel`. After the midterm it shows "You have sat today's midterm." instead.
-- `MidtermView` has three steps: the words with a countdown, the answer box with **Hand in**, and the result with **Leave the Exam Centre**. The view runs the clock (a Swing `Timer`) and the interactor does the marking, the same split as Story 12. There is no Back button until the result is up.
-- `MidtermController.submit` cuts the typed text into words (spaces, new lines, commas or semicolons). `MidtermPresenter` updates the HUD, adds "You missed: ..." to the result, and goes to the win or lose screen if the midterm ended the game.
-- `AppBuilder.addMidtermUseCase()` builds all of this; call it after `addPersistenceUseCases()` and `addNavigateUseCase()`.
-
-**Saves:** the day the midterm was sat is stored in `game_saves.midterm_sat_on_day` (0 = never), so loading a save does not hand out a second paper. Older saves load as "never sat".
-
-**Transcript:** the result goes through `GameState.apply` like everything else, so Story 10 logs it with no extra code, e.g. "You sat the Midterm from Hell and remembered 5 of the 8 words. Not pretty, but it is a pass."
-
-**The Cheat Sheet** was taken out of the game for a while because nothing used it. This story brings it back (`items.json`, and as a pickup at Bahen in `locations.json`), since the midterm is its use. `MidtermContentTest` fails if it goes missing again.
-
-**The Cheat Sheet is not a buff.** It is handled here as a plain rule (carried means 2 words stay visible, then it is taken away), so it has no "Use" button: the inventory only names it. It could become a `Buff` for the `"midterm"` kind one day, like the Earplugs are for the race; `effectiveDifficulty("midterm")` is already where the time comes from.
-
-### Items on screen (Story 6)
-
-**Use cases:** `use_case/collect_item/` and `use_case/use_item/`, both behind `interface_adapter.item.ItemController` and `ItemPresenter`.
-
-- `CollectItemInteractor.lookAround()` describes what the player is carrying and what can still be picked up here today. Something already taken today is left out, so its "Pick up" button goes away. `execute(itemId)` refuses an item that is not at this building, was already taken today, or does not fit (the inventory holds 5).
-- `UseItemInteractor.execute(itemId)` applies the item's stat effects, gets its buff ready (the Earplugs) and removes it. An item with neither effect nor buff, like the Cheat Sheet, is refused with its description. A second item with the same kind of buff is refused while the first is still waiting, so only one pair of Earplugs counts in a race.
-- Both hand the screens `use_case.ItemOutputData` (`id, name, description, usable`), so **no view looks an item up itself**.
-
-**Screens:** `InventoryPanel` and `PickupPanel`, one of each on the game screen and on the location screen, listening to `InventoryViewModel` and `PickupViewModel`. A usable item is a "Use" button; one that works on its own is only named. The inventory row also says what just happened ("You picked up Coffee.").
-
-### Race for a Robarts seat (Story 12)
-
-**Entity: `entity.Buff`** is a `kind` and a `difficultyModifier`. An item can carry one in `items.json` (`"buffKind": "study_spot", "difficultyModifier": -0.2` for the Earplugs). `GameState.addBuff`, `getBuffModifier(kind)` and `consumeBuffs(kind)` keep the ones that are ready, and `effectiveDifficulty(kind)` adds them to the weather's difficulty (never below 0.5). They are saved in `game_saves.buffs_json`.
-
-**Use case: `use_case.study_spot.StudySpotInteractor`**, shaped like the midterm:
-
-- `lookAround()`: is the player at Robarts (`ROBARTS_ID`) in a game that is still going? The "Race for a seat" button is drawn from this.
-- `start()`: opens the race screen, or refuses with a message. Nothing in the game changes yet.
-- `execute(reactionTime, earlyClick)`: judges the click. On a normal day 300 ms or less is **Great** (Academic +10, Sanity +5), 500 ms or less is **OK** (Academic +5), and anything slower or an early click is a **Miss** (Sanity −10, Energy −10 scaled by the weather). Both limits are divided by `effectiveDifficulty("study_spot")`. It uses one time block, uses up the Earplugs' buff, and autosaves if that ended the day or the game.
-- `leave()`: back to the game screen.
-
-**Screens:** `StudySpotPanel` is the "Race for a seat" button (one on the game screen, one on the location screen, both listening to `StudySpotEntryViewModel`). `StudySpotView` runs the timers: a random 1 to 4 second wait, then the button turns green and the click is timed. The view measures and the interactor judges. `AppBuilder.addStudySpotUseCase()` builds all of this; call it after `addPersistenceUseCases()` and `addNavigateUseCase()`.
-
-### Look and feel (`view.Theme`)
-
-Every screen gets its colours, fonts and parts from `view.Theme`, so the look is changed in one file:
-
-- `Theme.primaryButton(text)`, `button(text)` and `dangerButton(text)` make a `RoundButton` (the one main action of a screen, an ordinary action, and one that throws work away).
-- `Theme.title`, `heading`, `label`, `note` and `errorLabel` make text; `card()` is a white panel with a thin outline; `readOnlyText()` is a wrapping text area that never reads its text as HTML.
-- `StatBar` is a stat's coloured bar (red at 20 or lower) and `Chip` is a small tag (weather, money, an item with no button).
-- `Theme.install()` is called once by `Main`, before any screen is built, so text boxes, tables and popups look the same on every computer.
-
-**A new screen should not call `new JButton` or pick a colour**; ask `Theme` instead.
-
-### Faces and speech bubbles (Story 14)
-
-Nobody in the game is a picture file. `view.Portrait` draws a face in a round frame with Java 2D, from a `PortraitLook` (skin, hair, clothes and background colours, one of four hair styles, glasses or not, and the expression the character usually has). Everything is measured in hundredths of the portrait's size, so the same drawing works at 58 pixels next to the stats and larger on the conversation screen.
-
-- **Who looks like what** is in `view.Portraits.lookFor(characterId)`. The player (`Portraits.PLAYER_ID`), the don (`Portraits.DON_ID`), the Shawarma Lady and the Stressed TA have their own looks, under the same ids as in `dialogues.json`. **A new character needs nothing**: a look is put together from their id, so they always come out the same. To give them their own face, add a line to `lookFor`.
-- **Expressions** come from `interface_adapter.hud.Mood`: `CHEERFUL`, `OKAY`, `WORN_OUT`, `FRAZZLED`, `WORRIED`. The eyes, eyebrows and mouth change with it.
-- **The player's mood** is worked out in `HudState.getMood()`: a stat at 30 or lower decides it (Energy is worn out, Sanity is frazzled, Academic Survival is worried, and the lowest wins when several are low); with Energy and Sanity at 70 or more and Academic Survival at 60 or more the player is cheerful; otherwise okay. `HudState.getThought()` is one line in the player's voice for that mood. `StatsPanel` shows both, so every presenter that updates the HUD also updates the face.
-- **`SpeechBubble`** is a rounded box with a tail, and **`SpeakerPanel`** is a face with its bubble. `DialogueView` uses one for the character being talked to. When the conversation is over the text is what happened, not something said, so the bubble loses its tail (`setSpoken(false)`).
-
-### The intro (Story 15)
-
-Before Day 1, Sam, the residence don, explains the week in six short pages. The same pages are behind **How to play** on the main menu.
-
-**Content: `src/main/resources/intro.json`**. Rewrite the intro here; no code changes. `{name}` is replaced by the player's username.
-
-```json
-{ "guideName": "Sam, your residence don",
-  "pages": [ { "title": "Welcome to UofT", "text": "Hey {name}! I'm Sam, your residence don. ..." } ] }
-```
-
-**Entity: `entity.IntroPage`** (`title`, `text`). **Data access:** `use_case.view_intro.IntroDataAccessInterface` (`getGuideName()`, `getPages()`, always at least one page), implemented by `data_access.JsonIntroDataAccessObject`, which leaves out a page with no text and refuses a file with no pages.
-
-**Use case: `use_case.view_intro.ViewIntroInteractor`**
-
-- `execute(ViewIntroInputData(beforeNewGame))`: reads the pages, puts the username in (or "there" if nobody is logged in) and presents them. `beforeNewGame` says why the intro was opened, so the screen knows what its last button does.
-- `leave()`: back to the main menu.
-
-**Screens**
-
-- `IntroView` (card `"intro"`) shows the don with one page in a speech bubble, **Back** and **Next**, and "2 of 6". The view only turns the pages. Opened from New Game it has **Skip intro**, and the last page's button is **Start my week**, which calls `NewGameController.executeInBackground(...)`, the same call the menu used to make. Opened from How to play, the last button is **Back to menu**.
-- `TitleView`'s **New Game** opens the intro when it has a `ViewIntroController`; without one (the app built without this story) it starts the game directly, as before.
-- `AppBuilder.addIntroUseCase()` builds all of this; call it after `addNewGameUseCase()`.
-
-### The don's note (Story 16)
-
-Above the map, Sam says one or two sentences about what matters most right now. It is written again every time the stats panel is refreshed.
-
-**Use case: `use_case.don_note.DonNoteInteractor.lookAround()`** only reads the game. It picks the first of these that applies:
-
-1. **A stat at 30 or lower** (the lowest, if several are): a warning that says which one, why it matters, and what to do. For Energy it includes what a walk costs today.
-2. **Day 6 or 7 with Academic Survival under 60**: how many days are left and what is needed.
-3. **Otherwise, today**: a greeting (Day 1 and Day 7 have their own), then what is different about the day. A building that is open on fewer than half the days is pointed out when it is open (the Exam Centre). One that is usually open is pointed out when it is shut, with the weather named if that is why (the Food Trucks in snow). Then what a walk costs if the weather makes it dearer, or that it is a clear day.
-
-With no game, or a game that is over, the note is empty and the panel hides itself. The output says whether the note is a warning, and `DonNotePanel` gives the don a worried or a cheerful face to match. `AppBuilder.addDonNoteUseCase()` builds all of this.
-
-**Two more places the player is spoken to:**
-
-- The main menu says "Good to see you, alice." `TitleView.greetWhoeverLogsIn(loginViewModel)` listens for the username the login presenter already stores.
-- The result screen ends with a line from the don. `ResultState.forFinishedGame(...)` picks it together with the message (`WON_DON_LINE`, `STAT_ZERO_DON_LINE`, `LOW_ACADEMIC_DON_LINE`), so every presenter that can end the game gets it for free.
-
 ## API Usage
 
-**API Name:** Open-Meteo (weather forecast, free, no API key)
+The game uses two APIs. Both are called with Java's built-in HTTP client, both are behind an interface, and **the game is fully playable without either**.
 
-**Documentation:** https://open-meteo.com/en/docs
+### 1. Open-Meteo
 
-**How it is used in the program:**
-- When a new game starts, one request fetches the 7-day Toronto forecast (St. George campus: lat 43.6629, lon −79.3957): `daily=weather_code,temperature_2m_max,temperature_2m_min`, `timezone=America/Toronto`. Game day *N* uses forecast day *N*; the forecast is stored with the save.
-- WMO weather codes are mapped to our `WeatherCondition` (0–1 clear; 2–3, 45, 48 cloudy; 51–67, 80–82, 95–99 rain; 71–77, 85–86 snow). Extreme temperatures override.
-- Accessed through `WeatherDataAccessInterface` (use case layer) implemented by `OpenMeteoWeatherDataAccessObject` (Java's built-in `HttpClient` + org.json, so no new dependency), with a `FallbackWeatherDataAccessObject` for offline play. The request has a 4-second time limit and runs off the UI thread.
-- **Status:** *in use since Story 9. See [Real weather (Story 9)](#real-weather-story-9).*
+**API Name:** Open-Meteo Forecast API (free, no key needed)
 
-**API Name:** OpenAI API (Chat Completions), called with Java's built-in `HttpClient` + org.json like the weather API, so no extra dependency. Requires a key, supplied via the `LLM_API_KEY` environment variable or a git-ignored `.env` file.
-
-**Documentation:** https://platform.openai.com/docs/api-reference/chat
+**Documentation:** [open-meteo.com/en/docs](https://open-meteo.com/en/docs)
 
 **How it is used in the program:**
-- NPC replies in Talk to an NPC (UC4). Each time the player picks a response, one request is sent to the Chat Completions API (`POST /v1/chat/completions`) with the character's name and persona, a short summary of the day and the player's stats, the response the player picked, and the scripted line for that moment. Today's weather is added once Story 9 provides it.
-- The model is `gpt-6-luna`, the smallest and cheapest model in OpenAI's current GPT-6 family. The replies are one short line and the player is waiting, so speed matters most. The model name is one constant in `LlmNpcDialogueGenerator`.
-- The response is asked for as JSON `{"reply": "..."}` using the API's structured output option (`response_format` with a strict JSON schema), and `NpcReplyParser` still checks it: a missing, empty or over-40-word reply is rejected.
-- The LLM never decides outcomes. `NpcDialogueGeneratorInterface` has an LLM implementation and a scripted implementation; `FallbackNpcDialogueGenerator` uses the scripted line on a timeout (4 seconds), any error, a refusal, invalid output or a missing key.
-- Calls run off the UI thread (`SwingWorker` in `DialogueView`).
-- Because everything goes through `NpcDialogueGeneratorInterface`, switching to a different provider later means writing one new class.
-- **Status:** *built in Story 11 (Member 3). The automatic tests use a pretend server, so the game and `mvn test` work with no key. The real API has been tried with `manual.TryTheLlm` and answers in about one to two seconds. It first used the Claude API and was switched to OpenAI, which only changed `LlmNpcDialogueGenerator` and its test.*
 
-**Persistence:** local SQLite database (`org.xerial:sqlite-jdbc`) in `data/uofteart.db`; see Design Diagrams → Database.
+- **When:** once, when a new game starts. The week's forecast is then saved with the game, so a loaded game keeps the weather it started with.
+- **What is asked for:** the next seven days for the St. George campus (latitude 43.6629, longitude −79.3957): each day's weather code and its low and high temperature.
+
+  ```
+  GET https://api.open-meteo.com/v1/forecast?latitude=43.6629&longitude=-79.3957
+      &daily=weather_code,temperature_2m_max,temperature_2m_min
+      &timezone=America/Toronto&forecast_days=7
+  ```
+
+- **What the game does with it:** game day *N* uses forecast day *N*. The weather code becomes one of the game's five kinds of weather, which decides how hard the day's challenges are, what a walk costs and whether the Food Trucks open.
+
+  | Open-Meteo weather code | In the game |
+  |---|---|
+  | 0, 1 | Clear |
+  | 2, 3, 45, 48 | Cloudy |
+  | 51 to 67, 80 to 82, 95 to 99 | Rain |
+  | 71 to 77, 85, 86 | Snow |
+  | any, with a low under −15 °C or a high over 30 °C | Extreme temperature |
+
+- **If it fails:** the request has a four-second limit and runs in the background. With no internet, a slow answer or an answer that cannot be read, the game makes up a week of weather and marks it "(made up)" on screen, with the reason as a tooltip.
+
+### 2. OpenAI
+
+**API Name:** OpenAI API, Chat Completions (needs a key; each of us uses our own)
+
+**Documentation:** [platform.openai.com/docs/api-reference/chat](https://platform.openai.com/docs/api-reference/chat)
+
+**How it is used in the program:**
+
+- **When:** every time the player picks a response in a conversation.
+- **What is sent:** the character's name and persona, today's weather, a one-line summary of how the player is doing, the response the player picked, and the scripted line for this moment. The model (`gpt-6-luna`, a small, fast one) is asked to rewrite the scripted line the way this character would really say it, in at most 40 words.
+- **What comes back:** one line, as JSON of a fixed shape (`{"reply": "..."}`), which the game checks before using.
+
+  | | The same moment, twice |
+  |---|---|
+  | **Scripted line** | "Fine. Which question?" The TA rubs their eyes and pulls your assignment closer. |
+  | **Written by the LLM** | Fine. Which part? And please don't say "all of it." I'd like to help before my coffee and I both give up. |
+
+<p align="center">
+  <img src="docs/images/dialogue-llm.png" alt="The Stressed TA's LLM-written reply in a speech bubble" width="640">
+</p>
+
+- **The LLM only writes words. It never decides what happens.** Stat changes, items and where a conversation goes next all come from the conversation the team wrote. A strange reply can never change the game.
+- **If it fails:** with no key, no internet, an answer that takes more than four seconds, a refusal, or an answer that is empty or too long, the player gets the scripted line. The call runs in the background, so the window never freezes while the player waits.
+- **The key** is read from an `LLM_API_KEY` environment variable or from a `.env` file that git ignores. It is never committed.
 
 ---
 
 ## Design Diagrams
 
-### UI Design (Java Swing)
+GitHub draws the diagrams below from text in this file, so they can be updated in the same pull request as the code.
 
-One `JFrame` with a `CardLayout`; `ViewManager` shows the card named in `ViewManagerModel` (same pattern as the course login example). In-game screens show a shared `StatsPanel` (the day, weather, time blocks left, money and a `StatBar` for each of Energy, Sanity and Academic Survival) and an `InventoryPanel`, driven by view models that every presenter updates. All screens are styled through `view.Theme` (see "Look and feel"). The mockups below are the original plan; the built screens follow the same layout with the stats in a strip along the top.
+### Clean Architecture
 
-```
-LOGIN                         TITLE
-+----------------------+      +--------------------------+
-| UofTears             |      |        UofTears          |
-| Username [_________] |      |      [ New Game ]        |
-| Password [_________] |      |      [ Load Game ]       |
-| [Log in] [Sign up]   |      |      [ Past Runs ]       |
-+----------------------+      |      [ Log out ]         |
-                              +--------------------------+
-MAP VIEW
-+---------------------------------------------------------------+
-| Day 3/7  Blocks 3   E[#######---] $35  S[#####-----] A[###---] |
-+--------------------------------------------+------------------+
-| Rain, 4 °C  Difficulty x1.15 (energy x1.2) | Inventory        |
-|   [Bahen]            [Robarts]             |  Coffee   [Use]  |
-|        [Residence]   [Food Trucks]         |  Earplugs [Use]  |
-|                      [Exam Centre-closed]  |  [Save]          |
-|  (walking costs 6 Energy today)            |                  |
-+--------------------------------------------+------------------+
+The code is in five packages, one per layer, plus `app`, which puts them together. **Every dependency points inward**: the entities know nothing, the use cases know only the entities, and everything that touches a screen, a file, the database or the internet is on the outside, behind an interface that the use cases own.
 
-LOCATION VIEW (Robarts)               DIALOGUE VIEW
-+----------------------------------+  +----------------------------------+
-| StatsPanel                       |  | StatsPanel                       |
-| "Silence. Rows of glazed eyes."  |  | Shawarma Lady (LLM):             |
-| [Pick up Earplugs]               |  | "Snow AND you're broke? Ten bucks|
-| [Play: Find a Seat]              |  |  or walk, kid."                  |
-| [Back to map]                    |  | ( ) Pay full price  ( ) Haggle   |
-+----------------------------------+  |                        [Choose]  |
-                                      +----------------------------------+
-ROBARTS RACE                         TRANSCRIPT (report card)
-+------------------------------+  +---------------------------------+
-| GRAB IT! (green button)      |  | Day Weather  E   S   A   $      |
-|                              |  |  1  Clear   90  95  55  45      |
-|                              |  |  2  Rain    70  80  60  30  ... |
-|                              |  | Grade: B   (Academic 72)        |
-+------------------------------+  +---------------------------------+
+```mermaid
+flowchart LR
+    V["view<br/>Swing screens"] --> IA["interface_adapter<br/>controllers, presenters,<br/>view models"]
+    IA --> UC["use_case<br/>interactors, boundaries,<br/>data access interfaces"]
+    DA["data_access<br/>SQLite, JSON files,<br/>Open-Meteo, OpenAI"] --> UC
+    UC --> E["entity<br/>GameState, Player,<br/>Outcome, Weather, ..."]
+    APP["app<br/>Main, AppBuilder"] -. builds and connects .-> V
+    APP -. builds and connects .-> DA
 ```
 
-- Timed behaviour (Robarts delay) uses `javax.swing.Timer`; the **view measures time**, the **interactor decides the outcome**.
-- Network calls (weather, LLM) and database access run off the UI thread in a `SwingWorker`; presenters update view models on the Event Dispatch Thread.
-- Views talk only to controllers and listen (`PropertyChangeListener`) to view models. Presenters never reference views.
-- Randomness is injected (`RandomProvider`) so tests are deterministic.
+A solid arrow means "depends on". Nothing points back out: the use cases reach the database, the files and the two APIs only through interfaces they define themselves, which `data_access` implements.
+
+We checked this by scanning every `import` in the 250 source files:
+
+| Package | Imports from our other packages | Frameworks it touches |
+|---|---|---|
+| `entity` | nothing | none |
+| `use_case` | `entity` | none |
+| `interface_adapter` | `use_case`, `entity` | Swing's threading helpers only (see below) |
+| `data_access` | `use_case`, `entity` | SQLite, JSON, HTTP |
+| `view` | `interface_adapter` (and, in one dialog, `use_case` and `entity`; see below) | Swing |
+| `app` | everything (it wires the game together) | Swing |
+
+**Where we bend the rule, and why**
+
+- **Five interface adapter classes use Swing's threading helpers.** Fetching the weather, asking the LLM and reading the database are slow, so they run in the background, and only Swing's own thread may change the screen. `SwingThreadNewGamePresenter` and `SwingThreadTalkToNpcPresenter` wrap the real presenters and hand each call over to that thread, so the real presenters stay plain and are tested without Swing.
+- **One dialog reads a use case's data directly.** The Saved Games dialog shows the list of saves as the use case returns it, and reads the length of the week from an entity. Every other screen is given plain display rows by a presenter.
+- **Some presenters read whether the game is won or lost** from an entity enum carried in the output data.
 
 ### UML Class Diagram
 
-PlantUML source will be kept in `docs/class-diagram.puml`. Package layout (dependencies point inward):
+Every use case has the same shape. This is **Walk to a building** (Use Case 4); the entities have their own diagram [above](#entities).
 
+```mermaid
+classDiagram
+    direction LR
+    class MapView
+    class NavigateController
+    class NavigateInputBoundary {
+        <<interface>>
+        execute(NavigateInputData)
+        showMap()
+    }
+    class NavigateInteractor
+    class NavigateOutputBoundary {
+        <<interface>>
+        prepareSuccessView(NavigateOutputData)
+        prepareMapView(MapOutputData)
+        prepareFailView(String)
+    }
+    class NavigatePresenter
+    class MapViewModel
+    class LocationViewModel
+    class HudViewModel
+    class GameStateDataAccessInterface {
+        <<interface>>
+        getGameState() GameState
+        saveGameState(GameState)
+    }
+    class LocationDataAccessInterface {
+        <<interface>>
+        getLocation(String) Location
+        getAllLocations() List
+    }
+    class InMemoryGameStateDataAccessObject
+    class JsonLocationDataAccessObject
+    class GameState
+    class Location
+
+    MapView --> NavigateController : calls
+    MapView ..> MapViewModel : listens to
+    NavigateController --> NavigateInputBoundary
+    NavigateInteractor ..|> NavigateInputBoundary
+    NavigateInteractor --> NavigateOutputBoundary
+    NavigatePresenter ..|> NavigateOutputBoundary
+    NavigatePresenter --> MapViewModel
+    NavigatePresenter --> LocationViewModel
+    NavigatePresenter --> HudViewModel
+    NavigateInteractor --> GameStateDataAccessInterface
+    NavigateInteractor --> LocationDataAccessInterface
+    InMemoryGameStateDataAccessObject ..|> GameStateDataAccessInterface
+    JsonLocationDataAccessObject ..|> LocationDataAccessInterface
+    NavigateInteractor --> GameState : applies an Outcome
+    NavigateInteractor --> Location : asks if open
 ```
-entity/            Player, StatEffects, Weather, WeatherCondition, Location, Item, Buff, Inventory,
-                   NPC, DialogueNode, DialogueOption, Outcome, GameState, GameStatus,
-                   EventRecord, DaySummary, RunSummary, Midterm, User
-use_case/
-  new_game/ navigate/ collect_item/ use_item/ talk_to_npc/ end_day/ study_spot/ midterm/
-  save_game/ load_game/ view_transcript/ login/ signup/ logout/
-  (each with Input/OutputBoundary, InputData, OutputData, Interactor)
-  DAO interfaces: WeatherDataAccessInterface, LocationDataAccessInterface, ItemDataAccessInterface,
-    DialogueDataAccessInterface, NpcDialogueGeneratorInterface, MidtermWordDataAccessInterface,
-    SaveGameDataAccessInterface, TranscriptDataAccessInterface, UserDataAccessInterface,
-    GameStateDataAccessInterface, RandomProvider
-interface_adapter/ per use case: Controller, Presenter, State, ViewModel; ViewManagerModel, HudViewModel, InventoryViewModel
-data_access/       OpenMeteoWeatherDataAccessObject, FallbackWeatherDataAccessObject,
-                   LlmNpcDialogueGenerator, ScriptedNpcDialogueGenerator, FallbackNpcDialogueGenerator,
-                   Json{Location,Item,Dialogue,MidtermWord}DataAccessObject,
-                   SqliteConnectionProvider, SchemaInitializer, SqliteGameDataAccessObject, SqliteUserDataAccessObject,
-                   InMemoryGameStateDataAccessObject
-view/              LoginView, SignupView, TitleView, GameView, MapView, LocationView, DialogueView,
-                   StudySpotView, MidtermView, TranscriptView, ResultView, StatsPanel, InventoryPanel,
-                   the Talk/Pickup/StudySpot/Midterm button panels, Theme, RoundButton, StatBar, Chip
-app/               Main, AppBuilder (dependency injection)
-```
-
-### Story 3 — Save Management Enhancements
-
-Story 3 stores one SQLite snapshot per run in `data/uofteart.db`. A new playthrough has its own run ID, and saving a loaded playthrough updates that same run. The first save accepts an optional name. Later saves keep the name and refresh the last-saved time.
-
-**Load Game** opens **Saved Games**, ordered newest first. Select a run to preview its day and four stats, then load it or delete its snapshot with confirmation. Deletion retains the underlying run record. List, load, and delete queries are scoped to the current username. The current build uses Story 3's temporary profile while Story 1 is on its own branch.
-
-`SaveGameDataAccessInterface` exposes save, list, selected load, and delete operations. The existing Save and Load interactors handle gameplay snapshots. `ManageSavesInteractor` handles the list and deletion. The schema upgrade adds `save_name` and `saved_at` to `game_saves` and preserves existing snapshots.
-
-Run `app.Main` in VS Code and use the existing Save and Load buttons. Run `mvn clean test` from the repository root. See the [persistence guide](docs/story-3-persistence.md) for the full demo and account integration details.
-
-### Database (SQLite)
-
-| Table | Key columns | Arrives in |
-|---|---|---|
-| `users` | `username` PK, `password_hash`, `salt` | Story 1 / 3 |
-| `runs` | `run_id` PK, `username`, `status`, `days_survived`, final stats, `grade_letter`, `started_at`, `finished_at` | Story 3 (finished-run fields: Story 10) |
-| `game_saves` | `run_id` PK, `day`, 4 stats, `current_location_id`, `saved_order`, `save_name`, `saved_at`. Later columns include `time_blocks_left`, `forecast_json`, `midterm_sat_on_day`, `buffs_json`, `unlocked_json`, `picked_up_today_json`. | Story 3 (more columns in Stories 5, 6, 8, 9, 12) |
-| `inventory_items` | `run_id`, `slot`, `item_id` | Story 6 |
-| `event_log` | `id`, `run_id`, `day`, `source`, `message`, 4 stat deltas | Story 10 |
-| `day_summaries` | `run_id`, `day`, `weather`, end-of-day stats | Story 10 |
-
-Story 3 writes the run and snapshot in one transaction. SQLite tests use temporary database files so they can verify reopening the database. See [Story 3 persistence and account integration](docs/story-3-persistence.md) for the shared schema and startup wiring.
 
 ### Sequence Diagrams
 
-Use Case 1 – Navigate (Story 5):
-```plantuml
-@startuml
-actor Player
-Player -> MapView : click "Food Trucks"
-MapView -> NavigateController : execute(locationId)
-NavigateController -> NavigateInteractor : execute(inputData)
-NavigateInteractor -> GameStateDataAccessInterface : getGameState()
-NavigateInteractor -> LocationDataAccessInterface : getLocation(id)
-NavigateInteractor -> GameState : canAccess(location) / energy check
-alt closed or too tired
-  NavigateInteractor -> NavigatePresenter : prepareFailView(message)
-else open
-  NavigateInteractor -> GameState : apply(Outcome: travel cost, new location)
-  NavigateInteractor -> NavigatePresenter : prepareSuccessView(outputData)
-  NavigatePresenter -> LocationViewModel : setState / firePropertyChanged
-  NavigatePresenter -> HudViewModel : update stats
-end
-LocationViewModel --> MapView : property change -> ViewManagerModel shows LocationView
-@enduml
+**Use Case 4: Walk to a building**
+
+```mermaid
+sequenceDiagram
+    actor Player
+    participant View as MapView
+    participant Ctrl as NavigateController
+    participant Int as NavigateInteractor
+    participant Game as GameState
+    participant Pres as NavigatePresenter
+
+    Player->>View: clicks Bahen Centre
+    View->>Ctrl: execute(locationId)
+    Ctrl->>Int: execute(inputData)
+    Int->>Game: closedReason(location)
+    Int->>Game: travelEnergyCost()
+    alt closed today, or not enough Energy
+        Int->>Pres: prepareFailView(message)
+        Pres-->>View: the map shows why
+    else open
+        Int->>Game: apply(Outcome with the Energy cost and the new location)
+        Game-->>Int: IN_PROGRESS or LOST
+        Int->>Pres: prepareSuccessView(outputData)
+        Pres-->>View: the stats change and the building's screen opens
+    end
 ```
 
-Use Case 4 – Talk to an NPC, LLM with fallback (Story 11):
-```plantuml
-@startuml
-actor Player
-Player -> DialogueView : choose "Haggle"
-DialogueView -> TalkController : choose(optionId)
-TalkController -> TalkInteractor : choose(inputData)
-TalkInteractor -> DialogueDataAccessInterface : getOption(optionId)
-TalkInteractor -> NpcDialogueGeneratorInterface : generate(request: persona, stats, choice, scripted line)
-alt LLM answers in time
-  NpcDialogueGeneratorInterface --> TalkInteractor : reply written by the LLM
-else timeout / error / invalid
-  NpcDialogueGeneratorInterface --> TalkInteractor : the scripted line
-end
-TalkInteractor -> GameState : apply(Outcome)  (if option is final)
-TalkInteractor -> TalkPresenter : presentReply(outputData)
-TalkPresenter -> DialogueViewModel : setState / firePropertyChanged
-@enduml
+**Use Case 7: Talk to a character, with the LLM and its fallback**
+
+```mermaid
+sequenceDiagram
+    actor Player
+    participant View as DialogueView
+    participant Ctrl as TalkToNpcController
+    participant Int as TalkToNpcInteractor
+    participant Fall as FallbackNpcDialogueGenerator
+    participant LLM as LlmNpcDialogueGenerator
+    participant Game as GameState
+    participant Pres as TalkToNpcPresenter
+
+    Player->>View: picks a response
+    Note over View,Ctrl: runs in the background, so the window never freezes
+    View->>Ctrl: choose(npcId, nodeId, optionId)
+    Ctrl->>Int: choose(inputData)
+    Int->>Fall: generate(persona, weather, stats, choice, scripted line)
+    Fall->>LLM: generate(request)
+    Note right of LLM: calls the OpenAI API
+    alt the LLM answers within 4 seconds
+        LLM-->>Fall: the line in the character's own voice
+        Fall-->>Int: that line
+    else too slow, an error, a refusal or a bad answer
+        Fall-->>Int: the scripted line
+    end
+    opt the response ends the conversation
+        Int->>Game: apply(Outcome)
+        Game-->>Int: IN_PROGRESS, WON or LOST
+    end
+    Int->>Pres: prepareResultView(outputData), or prepareDialogueView if the conversation goes on
+    Pres-->>View: the view models change and the screen redraws
 ```
 
-Sequence diagrams for the remaining use cases follow the same pattern and will be added by their story owners.
+**Use Case 11: Save and load a game**
 
----
+```mermaid
+sequenceDiagram
+    actor Player
+    participant View as GameView
+    participant Ctrl as PersistenceController
+    participant Save as SaveGameInteractor
+    participant Load as LoadGameInteractor
+    participant DAO as SqliteGameDataAccessObject
+    participant DB as SQLite file
+    participant Pres as PersistencePresenter
 
-## Docs
+    Player->>View: clicks Save Game
+    View->>Ctrl: save(name)
+    Ctrl->>Save: execute(username, name)
+    Save->>DAO: save(username, game)
+    DAO->>DB: writes the run, snapshot, inventory, events and day summaries in one transaction
+    Save->>Pres: prepareSaveSuccessView()
+    Pres-->>View: Game saved.
 
-Everything beyond this README lives in [docs/](docs/):
-
+    Player->>View: clicks Load Game and picks a save
+    View->>Ctrl: load(runId)
+    Ctrl->>Load: execute(username, runId)
+    Load->>DAO: load(username, runId)
+    DAO->>DB: reads the snapshot and everything that belongs to it
+    DAO-->>Load: the game, exactly as it was saved
+    Load->>Pres: prepareLoadSuccessView(outputData)
+    Pres-->>View: the stats, the weather and the map are back
 ```
-docs/
-  PROJECT_SUMMARY.md        reasoning, risks, TA questions, presentation split
-  TeamContract.md           team norms and communication
-  readme-versions/
-    README_v0.md            original template-based spec
-    README_v1.md            roadmap version (snapshot of this file)
-  class-diagram.puml        PlantUML class diagram (to be added)
-```
 
-This README is the single source of truth for scope, stories and ownership. When it changes meaningfully, add a new snapshot to `docs/readme-versions/`.
+### Database
+
+One local SQLite file, `data/uofteart.db`, created the first time the game runs.
+
+```mermaid
+erDiagram
+    USERS ||--o{ RUNS : plays
+    RUNS ||--o| GAME_SAVES : "has one saved snapshot"
+    RUNS ||--o{ INVENTORY_ITEMS : carries
+    RUNS ||--o{ PICKED_UP_TODAY : "has taken today"
+    RUNS ||--o{ EVENT_LOG : records
+    RUNS ||--o{ DAY_SUMMARIES : "ends each day with"
+
+    USERS {
+        text username PK
+        text password_hash
+        text salt
+    }
+    RUNS {
+        text run_id PK
+        text username FK
+        text status
+        integer days_survived
+        text grade_letter
+        integer finished_at
+    }
+    GAME_SAVES {
+        text run_id PK
+        text save_name
+        integer day
+        integer energy
+        integer sanity
+        integer academic_survival
+        integer money
+        text current_location_id
+        integer remaining_time_blocks
+        text forecast_json
+        text buffs_json
+        integer midterm_sat_on_day
+        integer saved_at
+    }
+    INVENTORY_ITEMS {
+        text run_id FK
+        integer slot
+        text item_id
+    }
+    PICKED_UP_TODAY {
+        text run_id FK
+        text item_id
+    }
+    EVENT_LOG {
+        integer id PK
+        text run_id FK
+        integer day
+        text source
+        text message
+        integer energy_delta
+        integer sanity_delta
+        integer academic_delta
+        integer money_delta
+    }
+    DAY_SUMMARIES {
+        text run_id FK
+        integer day
+        text weather
+        integer energy
+        integer sanity
+        integer academic_survival
+        integer money
+    }
+```
 
 ---
 
 ## How to Run
 
-1. Requires JDK 17 or newer and Maven. `pom.xml` compiles with `release 17` and uses JUnit 5 (Surefire 3.2.5). Java 17 is still to be confirmed with the TA.
-2. Clone the repository and open it in IntelliJ (or run `mvn compile`).
-3. Weather needs no key. For LLM-written NPC replies, each of us uses our own OpenAI API key: copy `.env.example` to `.env` and paste the key after `LLM_API_KEY=` (or set an `LLM_API_KEY` environment variable). `.env` is git-ignored. Without a key the game uses the scripted dialogue. To check a key works, run `manual.TryTheLlm`.
-4. Run `app.Main`. Choose **New Game** to see the Day 1 stats, or **Load Game** to resume. The game screen has **Save Game**, **Load Game**, and the conversation button. The database file `data/uofteart.db` is created automatically on first run.
-5. Run tests with `mvn test` (no network or key needed).
+**You need:** JDK 17 or newer, and either IntelliJ IDEA or Maven. An internet connection and an OpenAI key are both optional.
+
+1. **Get the code**
+
+   ```bash
+   git clone https://github.com/LihiGal/team-project.git
+   cd team-project
+   ```
+
+2. **Start the game**, one of two ways:
+
+   - **IntelliJ:** open the folder, let it load the Maven project, open `src/main/java/app/Main.java` and press the green arrow next to `main`.
+   - **Terminal:**
+
+     ```bash
+     mvn compile exec:java -Dexec.mainClass=app.Main
+     ```
+
+3. **(Optional) Turn on the LLM voices.** Copy `.env.example` to `.env` and paste your OpenAI key after `LLM_API_KEY=`. Without a key the characters say their scripted lines, and everything else works the same. To check that a key works, run `manual.TryTheLlm` from the test folder.
+
+4. **Run the tests**
+
+   ```bash
+   mvn test
+   ```
+
+   They need no internet and no key.
+
+**A five-minute tour**
+
+| Step | What to do | What you will see |
+|---|---|---|
+| 1 | Sign up, then log in | The main menu greets you by name |
+| 2 | New Game, and read the intro | Sam explains the week; Day 1 starts with today's real weather |
+| 3 | Pick up the Coffee, walk to Bahen Centre | Energy drops by the cost of the walk; the map shows where you are |
+| 4 | Talk to the Stressed TA | An LLM-written reply in a speech bubble (or the scripted one, with no key) |
+| 5 | Walk to Robarts, pick up and use the Earplugs, race for a seat | The button turns green; your click is timed |
+| 6 | Save Game, then Quit, then Load Game | Your game comes back exactly as you left it |
+| 7 | End Day until Day 3, walk to the Exam Centre, sit the midterm | Eight words, a countdown, and a score |
+| 8 | Keep ending days until the week is over | The win or lose screen, then the transcript with your letter grade |
 
 ---
 
 ## Notes
 
-- **Process:** feature branch + Pull Request for every story, reviewed by a teammate (rotation: M1→M2→M3→M4→M1). PRs that change the design update this README.
-- **Testing:** every interactor is tested with in-memory fakes, a fixed `RandomProvider`, fake weather and fake LLM; DAO tests use in-memory SQLite. Goal: full coverage.
-- **Design points to justify in the presentation:** use cases never call each other (shared `Outcome` + `GameState.apply`); everything external is behind an interface owned by the use case layer; content is data (JSON) for Open/Closed; Observer, Dependency Injection/Factory, Strategy, Decorator (LLM fallback).
-- **Security note:** passwords are stored as salted hashes, which is adequate for a course project but not production-grade. API keys are never committed.
-- **Risks:** weather or LLM unavailable → fallbacks; merge conflicts on `GameState` → Story 2 skeleton first; scope → twelve small stories before any backlog item.
+### Data persistence
+
+Everything is stored in one local SQLite database (see the [diagram](#database) above).
+
+- **What is saved:** the whole game: the day, the four stats, where you are, your inventory, what you have picked up today, the week's forecast, the time blocks left, buffs that are ready and whether today's midterm has been sat. A game is written in a single transaction, so a save is never half-finished.
+- **When:** whenever you choose Save Game, and automatically at the end of every day and when a game ends. A lost game cannot be loaded back to life.
+- **Loading:** Load Game lists your saves with a preview; picking one brings back exactly that game.
+- **Accounts** are stored too. Passwords are never stored as they are typed: only a salted PBKDF2 hash is kept.
+- **Finished weeks** are kept with their transcript and letter grade, and can be reopened from Past Runs.
+
+<p align="center">
+  <img src="docs/images/saves.png" alt="The Saved Games dialog with one named save" width="420">
+  &nbsp;&nbsp;
+  <img src="docs/images/transcript.png" alt="The transcript of a finished week" width="420">
+</p>
+
+### Design: SOLID
+
+| Principle | Where to see it in the code |
+|---|---|
+| **Single responsibility** | Each use case has one interactor that does one thing. `GameState.apply(Outcome)` is the only place an action changes the game. A view only draws and a presenter only prepares what to draw. |
+| **Open/closed** | The game's content is data. A new building, item, character, conversation or intro page is a few lines in a JSON file, with no code changed. A character added that way even gets a face automatically. |
+| **Liskov substitution** | Whoever writes a character's reply is an `NpcDialogueGeneratorInterface`. The scripted writer, the LLM writer, the writer that falls back, and the fakes in the tests are all used the same way, and the game works with any of them. |
+| **Interface segregation** | Interfaces are small and named after what a use case needs. One database class implements two of them, `SaveGameDataAccessInterface` and `TranscriptDataAccessInterface`, so the transcript use case cannot see the save methods and the other way round. |
+| **Dependency inversion** | Use cases own the interfaces for everything on the outside (the database, the JSON files, the weather, the LLM), and `data_access` implements them. That is why all the use case tests run with no database, no files and no internet. |
+
+### Design: patterns
+
+| Pattern | Where | What it gives us |
+|---|---|---|
+| **Strategy** | `NpcDialogueGeneratorInterface` (scripted or LLM); `WeatherDataAccessInterface` (Open-Meteo or made up) | Who writes a reply, and where the weather comes from, can be swapped without the use case knowing. Moving from one LLM provider to another changed one class. |
+| **Decorator** | `FallbackNpcDialogueGenerator` wraps any reply writer and adds a time limit and a fallback. `SwingThreadTalkToNpcPresenter` and `SwingThreadNewGamePresenter` wrap a presenter and move its calls onto the screen's thread. | Extra behaviour around a class without changing it, so the wrapped class stays simple to test. |
+| **Builder** | `Outcome.Builder` | An action's result has many optional parts; a use case sets only the ones it needs. |
+| **Static factory methods** | `Weather.of(...)`, `GameState.startNew()`, `ResultState.forFinishedGame(...)` | One named place for a rule about how something is made, such as "below −15 °C always counts as extreme". |
+| **Data access object** | Every `...DataAccessObject` in `data_access` | Use cases ask for a game, a building or an item and never see SQL or JSON. |
+| **Observer** and **dependency injection** | View models and their listeners; `AppBuilder` | As in the course's login example: screens redraw when their view model changes, and one class decides which real implementation goes behind each interface. |
+
+### How we keep the code good
+
+- **One story, one branch, one pull request.** Nobody merges their own work: a teammate looks at every pull request and is the one who merges it, in a fixed review rotation.
+- **A representative review:** [pull request #11](https://github.com/LihiGal/team-project/pull/11) (the transcript). The reviewer checked out the branch, ran the tests and played two full weeks, asked for three fixes before merging, and approved after looking again at the new commit.
+- **Tests come with the story.** There are more than 450 automated tests in 59 test classes. Every interactor is tested with fakes; the database classes are tested against real temporary SQLite files; the weather and LLM classes are tested against a small pretend server, so the tests never need the internet or a key.
+- **Changes to the design update this file** and the [developer guide](docs/DEVELOPER_GUIDE.md) in the same pull request.
+
+### Good to know
+
+- **Play without internet:** the weather is made up (and says so) and the characters use their scripted lines. Nothing else changes.
+- **The LLM is never in charge.** It rewrites one line at a time and cannot change what a choice does.
+- **Not production security.** Password hashing is fine for a course project. API keys stay on your machine.
+- **Ideas we did not get to:** buying from the Food Trucks, a three-round argument with the Shawarma Lady, choosing your own face, and sound.
+
+### More documentation
+
+| File | What is in it |
+|---|---|
+| [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | How the code is put together, story by story: class names, method contracts, JSON file shapes, and how we work |
+| [docs/PROJECT_SUMMARY.md](docs/PROJECT_SUMMARY.md) | The original plan: reasoning, risks and the presentation split |
+| [docs/TeamContract.md](docs/TeamContract.md) | Our team contract |
+| [docs/readme-versions/](docs/readme-versions/) | Earlier versions of this README |
